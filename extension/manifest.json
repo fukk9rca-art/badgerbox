@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "badgerbox",
-  "version": "0.2.0",
-  "description": "One click on an assignment: takes a screenshot, downloads the attached files, reads the transcript of any YouTube video on it, and opens it all in badgerbox.",
+  "version": "0.3.0",
+  "description": "One click on an assignment: takes a screenshot, downloads the attached files, reads the transcript of any YouTube video on it, and opens it all in badgerbox. On Classroom's To-do page it can sync your to-do list into badgerbox's inbox.",
   "action": {
     "default_title": "send this assignment to badgerbox",
     "default_popup": "popup.html",
@@ -35,5 +35,17 @@
     "http://localhost/*",
     "http://127.0.0.1/*",
     "https://*.trycloudflare.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    }
   ]
 }

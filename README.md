@@ -112,6 +112,7 @@ It ships empty apart from an example. See `skills/README.md` for how to add one.
 | `js/dc-lite.js` | Small runtime that runs the screen format in a normal browser. |
 | `js/bb-api.js` | The pages' link to the backend. |
 | `js/bb-sheet.js` | Writes the answers onto the student's own pages and makes the download (PDF, picture, Word, slides, or a clean answer sheet). |
+| `extension/` | The browser extension. One click on an assignment sends it to badgerbox. On Classroom's To-do page, **sync my to-do list** fills the classroom inbox (assigned and missing work); each one is reviewed there before it runs, one at a time. It never turns anything in. `bridge.js` lets the badgerbox page on localhost talk to it. |
 | `tests/flow.test.cjs` | End-to-end test of the two main screens against the fake model (no key, no cost). How to run it is at the top of the file. |
 | `vendor/pdfjs/` | pdf.js (Apache-2.0), used to turn PDF worksheets into page images. |
 | `js/bb-office.js`, `vendor/office/` | Reads Word and PowerPoint files and writes answers back into them (JSZip and PptxGenJS, both MIT). |

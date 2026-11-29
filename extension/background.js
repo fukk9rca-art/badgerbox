@@ -1,34 +1,131 @@
-// Opens badgerbox in a new tab and hands it the files and instructions the popup collected.
-// This runs here, not in the popup, because the popup closes as soon as the new tab opens.
+// The background script: work that has to outlive the popup.
+//  - bbSend: opens badgerbox in a new tab and hands it the files and instructions the popup collected.
+//  - bbSync: reads your Classroom To-do list (Assigned and Missing) in background tabs, for the inbox.
+//  - bbFetch: opens one Classroom assignment in a background tab and gets its files, instructions and
+//    video transcripts, so the inbox can show them for review. Nothing is ever turned in or changed.
+// The badgerbox page reaches bbSync and bbFetch through bridge.js (only on localhost).
+importScripts('grab.js');
+
 function whenLoaded(tabId) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { chrome.tabs.onUpdated.removeListener(on); reject(new Error('badgerbox did not open. is it running?')); }, 20000);
+    const timer = setTimeout(() => { chrome.tabs.onUpdated.removeListener(on); reject(new Error('the page did not load')); }, 25000);
     function on(id, info) { if (id === tabId && info.status === 'complete') { clearTimeout(timer); chrome.tabs.onUpdated.removeListener(on); resolve(); } }
     chrome.tabs.onUpdated.addListener(on);
   });
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function run(tabId, func) {
+  const out = await chrome.scripting.executeScript({ target: { tabId: tabId }, func: func });
+  return out && out[0] ? out[0].result : null;
 }
 
 // Runs inside the badgerbox page: waits until the page is ready, then passes the payload to it.
 function handOver(payload) {
   return new Promise((resolve) => {
     let tries = 0;
-    (function wait() {
+    (function waitReady() {
       if (document.documentElement.dataset.bbReady === '1') { window.postMessage({ bbExt: payload }, location.origin); resolve('sent'); return; }
       if (++tries > 100) { resolve('not badgerbox'); return; }
-      setTimeout(wait, 150);
+      setTimeout(waitReady, 150);
     })();
   });
 }
-
-async function deliver(p) {
-  const tab = await chrome.tabs.create({ url: p.home + '/app.html' });
-  await whenLoaded(tab.id);
-  const out = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: handOver, args: [{ files: p.files, text: p.text, context: p.context || [] }] });
+async function deliver(home, payload, hash) {
+  const tab = await chrome.tabs.create({ url: home + '/app.html' + (hash || '') });
+  await whenLoaded(tab.id).catch(() => { throw new Error('badgerbox did not open. is it running?'); });
+  const out = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: handOver, args: [payload] });
   if (!out || !out[0] || out[0].result !== 'sent') throw new Error('that page is not badgerbox');
 }
 
+// Open a page in a tab you don't see, let it finish drawing, read it, close it.
+async function inBackground(url, work) {
+  const tab = await chrome.tabs.create({ url: url, active: false });
+  try {
+    await whenLoaded(tab.id);
+    return await work(tab.id);
+  } finally {
+    chrome.tabs.remove(tab.id).catch(() => {});
+  }
+}
+
+// One To-do list (Assigned or Missing). Classroom draws the list after the page loads, so read it until
+// it stops changing, then open the collapsed date groups and read again.
+async function readList(url) {
+  return inBackground(url, async (tabId) => {
+    let last = null, same = 0;
+    for (let k = 0; k < 24; k++) {
+      await wait(700);
+      const r = await run(tabId, readTodo);
+      if (!r) continue;
+      if (r.signedOut) throw new Error('sign into Google Classroom in this browser first');
+      const sig = r.classes.length + ':' + r.items.map((x) => x.id).join(',');
+      if (r.classes.length && sig === last) { if (++same >= 1) break; } else same = 0;
+      last = sig;
+    }
+    if (await run(tabId, expandTodo)) await wait(1500);
+    const r = await run(tabId, readTodo);
+    if (!r) throw new Error('could not read the To-do page');
+    if (r.signedOut) throw new Error('sign into Google Classroom in this browser first');
+    return r;
+  });
+}
+
+async function syncTodo(au) {
+  const base = 'https://classroom.google.com/u/' + au + '/a/';
+  const assigned = await readList(base + 'not-turned-in/all');
+  const missing = await readList(base + 'missing/all');
+  const items = {};
+  assigned.items.forEach((x) => { items[x.id] = Object.assign({}, x, { status: 'assigned' }); });
+  missing.items.forEach((x) => { items[x.id] = Object.assign({}, items[x.id] || {}, x, { status: 'missing' }); });
+  const classes = assigned.classes.length ? assigned.classes : missing.classes;
+  return { au: au, at: Date.now(), classes: classes, items: Object.keys(items).map((k) => items[k]) };
+}
+
+// One assignment: its instructions, attached files and video transcripts, the same things the popup gets.
+async function fetchOne(url) {
+  if (!/^https:\/\/classroom\.google\.com\/(u\/\d+\/)?c\/[\w-]+\/(a|sa|mc|m)\/[\w-]+/.test(String(url || ''))) throw new Error('that is not a Classroom assignment');
+  const info = await inBackground(url, async (tabId) => {
+    let got = null;
+    for (let k = 0; k < 16; k++) {
+      await wait(700);
+      got = await run(tabId, collect);
+      if (got && (got.links.length || got.videos.length > 0 || (got.text || '').length > 30)) { await wait(800); got = await run(tabId, collect) || got; break; }
+    }
+    return got || { title: '', text: '', links: [], videos: [], au: null };
+  });
+  const files = [], failed = [], context = [];
+  await Promise.all((info.links || []).slice(0, 6).map((l) => grab(l, info.au).then((f) => files.push(f), (err) => failed.push({ name: l.label || 'attached file', note: err.message }))));
+  await Promise.all((info.videos || []).slice(0, 4).map((v) => transcript(v.id).then((t) => context.push({
+    name: 'video: ' + t.title,
+    text: ('YouTube video "' + t.title + '"' + (t.channel ? ' by ' + t.channel : '') + ' (https://youtu.be/' + v.id + '). Transcript of what is said' + (t.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + t.text).slice(0, 30000)
+  }), (err) => failed.push({ name: 'video: ' + (v.label || v.id), note: err.message }))));
+  return { title: String(info.title || '').replace(/\s*[-|]\s*Google Classroom\s*$/i, ''), text: info.text || '', files: files, failed: failed, context: context };
+}
+
+const homeOf = async () => (await chrome.storage.local.get({ home: 'http://localhost:3000' })).home;
+
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
-  if (!msg || !msg.bbSend) return;
-  deliver(msg.bbSend).then(() => respond({ ok: true }), (err) => respond({ ok: false, error: String(err && err.message || err) }));
-  return true;
+  if (!msg) return;
+  if (msg.bbSend) {
+    const p = msg.bbSend;
+    deliver(p.home, { files: p.files, text: p.text, context: p.context || [] }).then(() => respond({ ok: true }), (err) => respond({ ok: false, error: String(err && err.message || err) }));
+    return true;
+  }
+  if (msg.bbHello) { respond({ ok: true, version: chrome.runtime.getManifest().version }); return; }
+  if (msg.bbSync) {
+    (async () => {
+      const store = await chrome.storage.local.get({ au: '0' });
+      const au = /^\d{1,2}$/.test(String(msg.bbSync.au || '')) ? String(msg.bbSync.au) : store.au;
+      await chrome.storage.local.set({ au: au });
+      const data = await syncTodo(au);
+      // started from the popup on Classroom: open badgerbox on the inbox with it
+      if (msg.bbSync.open) await deliver(msg.bbSync.home || await homeOf(), { inbox: data }, '#inbox');
+      return { ok: true, inbox: data };
+    })().then(respond, (err) => respond({ ok: false, error: String(err && err.message || err) }));
+    return true;
+  }
+  if (msg.bbFetch) {
+    fetchOne(msg.bbFetch.url).then((r) => respond(Object.assign({ ok: true }, r)), (err) => respond({ ok: false, error: String(err && err.message || err) }));
+    return true;
+  }
 });

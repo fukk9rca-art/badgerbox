@@ -80,6 +80,8 @@
         continue;
       }
       if (val == null || val === false) continue;
+      // a textarea ignores a value attribute: put the text inside it
+      if (name === 'value' && el.localName === 'textarea') { el.textContent = String(val); el.value = String(val); }
       el.setAttribute(name, val === true ? '' : String(val));
     }
     buildChildren(tpl, scope, el);

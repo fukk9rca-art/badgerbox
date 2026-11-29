@@ -32,6 +32,7 @@ img{display:block;max-width:100%;max-height:90px;border:1px solid #5a5a5a;margin
 </head>
 <body>
 <h1>[ badgerbox ] <span class="dim" id="where"></span></h1>
+<div id="syncBox" hidden style="margin-bottom:10px;padding:8px;border:1px solid #fff"><div style="margin-bottom:6px">sync your whole to-do list (assigned and missing) into badgerbox's classroom inbox. you review each one there before it runs.</div><button id="sync">sync my to-do list</button></div>
 <div id="list" aria-live="polite"></div>
 <img id="shot" alt="screenshot of this page" hidden>
 <hr>
@@ -40,6 +41,7 @@ img{display:block;max-width:100%;max-height:90px;border:1px solid #5a5a5a;margin
 <div id="bar"><button id="send" disabled>send to badgerbox</button><button class="plain" id="set">badgerbox address</button></div>
 <div id="home" hidden style="margin-top:8px"><input type="text" id="homeIn" aria-label="badgerbox address" spellcheck="false"><div class="dim">where badgerbox runs. on your own computer: http://localhost:3000</div></div>
 <div id="msg" class="dim" role="status"></div>
+<script src="grab.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>
