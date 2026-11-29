@@ -60,6 +60,7 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 <sc-if value="{{ hasRuns }}" hint-placeholder-val="{{ true }}">
 <div id="bb-runs" style="color: #A8A8A8">{{ runsText }}</div>
 </sc-if>
+<button type="button" id="bb-inbox-btn" class="bb-btn" onClick="{{ openInbox }}" style="min-height: 44px; padding: 0 2ch; background: {{ inboxBtnBg }}; color: {{ inboxBtnFg }}; border: 1px solid #FFFFFF; font: inherit">{{ inboxBtn }}</button>
 <button type="button" class="bb-btn bb-desk" onClick="{{ openExt }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">get the extension</button>
 <div style="position: relative">
 <button type="button" id="bb-more" class="bb-btn" aria-expanded="{{ menuOpenAttr }}" onClick="{{ toggleMenu }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">more</button>
@@ -83,6 +84,70 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 
 <sc-if value="{{ noKey }}" hint-placeholder-val="{{ false }}">
 <div class="bb-pad" style="position: relative; z-index: 6; padding: 10px 32px; border-bottom: 1px solid #FFFFFF">no access key on this browser yet. <a href="enter.html" style="font-weight: 700">type your key</a></div>
+</sc-if>
+
+<sc-if value="{{ panelInbox }}" hint-placeholder-val="{{ false }}">
+<section id="bb-inbox" aria-label="classroom inbox" class="bb-pad" style="position: relative; z-index: 7; display: flex; flex-direction: column; gap: 14px; padding: 20px 32px; border-bottom: 2px solid #FFFFFF; background: #000000">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><h2 style="margin: 0; font-size: 20px">classroom</h2><span style="color: #A8A8A8">{{ inboxAgo }}</span>
+<sc-if value="{{ extOn }}" hint-placeholder-val="{{ true }}"><button type="button" id="bb-sync" class="bb-btn" disabled="{{ syncing }}" onClick="{{ syncNow }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">{{ syncLabel }}</button></sc-if>
+<button type="button" class="bb-btn" aria-expanded="{{ clsFilterAttr }}" onClick="{{ toggleClsFilter }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">{{ clsFilterLabel }}</button>
+<button type="button" class="bb-btn" onClick="{{ closePanels }}" style="margin-left: auto; min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">close</button></div>
+<sc-if value="{{ noExt }}" hint-placeholder-val="{{ false }}"><div style="color: #BDBDBD; max-width: 80ch">to fill this, open Google Classroom's To-do page, click the badger and press <span style="color: #FFFFFF; font-weight: 700">sync my to-do list</span>. (if you just updated the extension, reload it on your extensions page first.)</div></sc-if>
+<sc-if value="{{ hasSyncErr }}" hint-placeholder-val="{{ false }}"><div role="alert" style="padding: 8px 2ch; border: 1px solid #FFFFFF">couldn't sync: {{ syncErr }}</div></sc-if>
+<sc-if value="{{ clsFilter }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 2ch; border: 1px solid #6E6E6E; max-width: 900px">
+<div style="color: #BDBDBD">which classes show up here. new classes are added when you sync, and classes you left drop off.</div>
+<sc-for list="{{ crClasses }}" as="c" hint-placeholder-count="5">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 36px; cursor: pointer"><input class="bb-chk" type="checkbox" checked="{{ c.on }}" onChange="{{ c.flip }}"><span>{{ c.name }}</span><span style="color: #A8A8A8">{{ c.count }}</span></label>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ needAgree }}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; align-items: center; gap: 12px; padding: 10px 2ch; border: 1px solid #6E6E6E; cursor: pointer"><input class="bb-chk" type="checkbox" onChange="{{ onAgree }}"><span>I have my teacher's ok to use badgerbox, and I'm not using it to cheat.</span></label>
+</sc-if>
+<sc-if value="{{ noInbox }}" hint-placeholder-val="{{ false }}"><div style="color: #A8A8A8">{{ noInboxText }}</div></sc-if>
+<div style="display: flex; flex-direction: column; max-width: 1100px">
+<sc-for list="{{ inbox }}" as="it" hint-placeholder-count="4">
+<div class="bb-item" data-id="{{ it.id }}" style="display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px solid #3A3A3A">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px">
+<span style="flex: 0 0 auto; padding: 0 1ch; border: 1px solid #FFFFFF; background: {{ it.badgeBg }}; color: {{ it.badgeFg }}; font-weight: 700">{{ it.badge }}</span>
+<div style="flex: 1 1 32ch; min-width: 0"><span style="font-weight: 700; overflow-wrap: anywhere">{{ it.title }}</span><br><span style="color: #A8A8A8">{{ it.sub }}</span></div>
+<sc-if value="{{ it.isNew }}" hint-placeholder-val="{{ true }}"><button type="button" class="bb-btn bb-review" onClick="{{ it.review }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">review</button></sc-if>
+<sc-if value="{{ it.isFetching }}" hint-placeholder-val="{{ false }}"><span aria-live="polite" style="color: #BDBDBD">getting it from classroom...</span></sc-if>
+<sc-if value="{{ it.isQueued }}" hint-placeholder-val="{{ false }}"><span style="color: #BDBDBD">waiting its turn</span><button type="button" class="bb-btn" onClick="{{ it.unqueue }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">cancel</button></sc-if>
+<sc-if value="{{ it.isRunning }}" hint-placeholder-val="{{ false }}"><span aria-live="polite" style="font-weight: 700">running... {{ it.elapsed }}</span></sc-if>
+<sc-if value="{{ it.isDone }}" hint-placeholder-val="{{ false }}"><span class="bb-item-done" style="color: #BDBDBD">{{ it.doneText }}</span><a href="{{ it.answersHref }}" target="_blank" class="bb-btn" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 2ch; border: 1px solid #FFFFFF; text-decoration: none">see answers</a><a href="{{ it.downloadHref }}" target="_blank" class="bb-inv" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 2ch; background: #FFFFFF; color: #000000; border: 2px solid #FFFFFF; font-weight: 700; text-decoration: none">download</a></sc-if>
+<sc-if value="{{ it.isFailed }}" hint-placeholder-val="{{ false }}"><button type="button" class="bb-btn" onClick="{{ it.again }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">try again</button></sc-if>
+<a href="{{ it.url }}" target="_blank" rel="noopener" style="color: #A8A8A8">open in classroom</a>
+</div>
+<sc-if value="{{ it.hasErr }}" hint-placeholder-val="{{ false }}"><div role="alert" style="padding: 8px 2ch; border: 1px solid #FFFFFF">{{ it.err }}</div></sc-if>
+<sc-if value="{{ it.isReview }}" hint-placeholder-val="{{ false }}">
+<div class="bb-reviewbox" style="display: flex; flex-direction: column; gap: 12px; margin-left: 2ch; padding: 16px 2ch; border: 2px solid #FFFFFF; box-shadow: 6px 6px 0 #6E6E6E">
+<div style="font-weight: 700">check what goes in, then run it.</div>
+<sc-if value="{{ it.noFiles }}" hint-placeholder-val="{{ false }}"><div style="color: #A8A8A8">no files were attached. it runs from the instructions below.</div></sc-if>
+<sc-for list="{{ it.files }}" as="f" hint-placeholder-count="2">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; border-top: 1px solid #3A3A3A; padding-top: 4px">
+<div style="flex: 1 1 22ch; min-width: 0; overflow-wrap: anywhere"><span style="font-weight: 700">{{ f.name }}</span> <span style="color: #A8A8A8">{{ f.note }}</span></div>
+<button type="button" class="bb-btn" aria-pressed="{{ f.refAttr }}" onClick="{{ f.flip }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 1px solid #6E6E6E; font: inherit">{{ f.roleLabel }}</button>
+</div>
+</sc-for>
+<sc-for list="{{ it.failed }}" as="f" hint-placeholder-count="0"><div style="color: #A8A8A8">couldn't get {{ f.name }}: {{ f.note }}</div></sc-for>
+<sc-for list="{{ it.context }}" as="c" hint-placeholder-count="0"><div style="color: #BDBDBD">+ {{ c }}</div></sc-for>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="{{ it.textId }}" style="color: #A8A8A8">teacher's instructions (you can edit them)</label>
+<textarea id="{{ it.textId }}" class="bb-in" rows="4" value="{{ it.text }}" onInput="{{ it.onText }}" style="box-sizing: border-box; width: 100%; padding: 8px 1ch; resize: vertical; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit"></textarea>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<button type="button" class="bb-inv bb-item-run" disabled="{{ it.cantRun }}" onClick="{{ it.run }}" style="min-height: 48px; padding: 0 3ch; background: {{ it.runBg }}; color: {{ it.runFg }}; border: 2px solid #FFFFFF; font: inherit; font-weight: 700">{{ it.runLabel }}</button>
+<button type="button" class="bb-btn" onClick="{{ it.later }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">not now</button>
+<span style="color: #A8A8A8">{{ it.classNote }}</span>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</section>
 </sc-if>
 
 <sc-if value="{{ panelPast }}" hint-placeholder-val="{{ false }}">
@@ -119,6 +184,7 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 <label for="{{ c.rulesId }}" style="color: #A8A8A8">how they want it done</label>
 <textarea id="{{ c.rulesId }}" class="bb-in" rows="3" value="{{ c.rules }}" onInput="{{ c.onRules }}" placeholder="show units on every step" style="box-sizing: border-box; width: 100%; padding: 8px 1ch; resize: vertical; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit"></textarea>
 </div>
+<sc-if value="{{ c.fromCr }}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-end; min-height: 44px; display: inline-flex; align-items: center; color: #A8A8A8">{{ c.crNote }}</span></sc-if>
 <button type="button" class="bb-btn" onClick="{{ c.remove }}" style="align-self: flex-end; min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">remove</button>
 </div>
 </sc-for>
@@ -332,7 +398,7 @@ componentDidMount() {
   this.fileData = {};
   this.nextId = 1;
   try { this.setState({ agreed: localStorage.getItem('bb-agree') === '1' }); } catch (err) {}
-  const fromHash = () => { const hm = /#(past|ext|classes|settings|todo)\b/.exec(location.hash || ''); if (hm) this.setState({ panel: hm[1], menu: false }); };
+  const fromHash = () => { const hm = /#(past|ext|classes|settings|todo|inbox)\b/.exec(location.hash || ''); if (hm) this.setState({ panel: hm[1], menu: false }); };
   fromHash();
   window.addEventListener('hashchange', fromHash);
   this.loadRuns();
@@ -342,6 +408,7 @@ componentDidMount() {
   this.onExt = (e) => {
     if (e.source !== window || e.origin !== location.origin || !e.data || !e.data.bbExt) return;
     const d = e.data.bbExt;
+    if (d.inbox) { this.takeInbox(d.inbox); return; }
     const list = (Array.isArray(d.files) ? d.files : []).filter((f) => f && /^data:/.test(f.url || '')).slice(0, 3);
     const ctx = (Array.isArray(d.context) ? d.context : []).filter((c) => c && c.text).slice(0, 4).map((c) => ({ name: String(c.name || 'context').slice(0, 140), text: String(c.text).slice(0, 30000) }));
     const instr = String(d.text || '').slice(0, 6000).trim();
@@ -354,9 +421,14 @@ componentDidMount() {
   };
   window.addEventListener('message', this.onExt);
   document.documentElement.dataset.bbReady = '1';
+  // a run that was going when the page closed never came back; queued ones carry on
+  const ist = this.inboxState(); let fixed = false;
+  Object.keys(ist).forEach((k) => { if (ist[k].stage === 'running') { ist[k].stage = 'failed'; ist[k].err = 'badgerbox was closed while this ran. run it again.'; fixed = true; } });
+  if (fixed) this.saveIst(ist);
+  setTimeout(() => this.pump(), 500);
   if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) this.startFlicker();
 }
-componentWillUnmount() { clearTimeout(this.fT); clearTimeout(this.rT); clearInterval(this.tick); if (this.onExt) window.removeEventListener('message', this.onExt); }
+componentWillUnmount() { clearInterval(this.inboxTick); clearTimeout(this.fT); clearTimeout(this.rT); clearInterval(this.tick); if (this.onExt) window.removeEventListener('message', this.onExt); }
 startFlicker() {
   const R = Math.random;
   const calm = () => { const st = this.state || {}; return !!st.focused || st.stage === 'running'; };
@@ -413,6 +485,133 @@ addFile(file, ref, pdfUrl) {
 /* saved on this computer, shared with the old screen: { classes: [{ name, rules }], voice: writing sample, ... } */
 settings() { try { const j = JSON.parse(localStorage.getItem('bb-settings') || 'null'); return (j && typeof j === 'object') ? j : {}; } catch (err) { return {}; } }
 saveSettings(patch) { try { localStorage.setItem('bb-settings', JSON.stringify(Object.assign(this.settings(), patch))); } catch (err) {} this.forceUpdate(); }
+/* ---- the classroom inbox. The list comes from the extension (it reads your To-do page in Classroom).
+ * Nothing runs on its own: each assignment is reviewed here first, then run, one at a time. */
+inboxData() { try { const j = JSON.parse(localStorage.getItem('bb-inbox') || 'null'); return (j && Array.isArray(j.items)) ? j : { at: 0, classes: [], items: [] }; } catch (err) { return { at: 0, classes: [], items: [] }; } }
+inboxState() { try { return JSON.parse(localStorage.getItem('bb-inbox-state') || '{}') || {}; } catch (err) { return {}; } }
+saveIst(all) { try { localStorage.setItem('bb-inbox-state', JSON.stringify(all)); } catch (err) {} }
+setIst(id, patch) { const all = this.inboxState(); all[id] = Object.assign({}, all[id] || {}, patch); this.saveIst(all); this.forceUpdate(); }
+takeInbox(data) {
+  const items = (Array.isArray(data.items) ? data.items : []).filter((x) => x && x.id && /^https:\/\/classroom\.google\.com\//.test(x.url || ''));
+  const keep = {}; items.forEach((x) => { keep[x.id] = 1; });
+  const st = this.inboxState();
+  Object.keys(st).forEach((k) => { if (!keep[k] && !/running|queued/.test(st[k].stage || '')) delete st[k]; });
+  this.saveIst(st);
+  try { localStorage.setItem('bb-inbox', JSON.stringify({ at: data.at || Date.now(), au: data.au || '0', classes: data.classes || [], items: items })); } catch (err) {}
+  // keep my classes in step with Classroom: new classes are added, ones you left are marked
+  const sets = this.settings(), list = (Array.isArray(sets.classes) ? sets.classes : []).map((c) => Object.assign({}, c)), ids = {};
+  (data.classes || []).forEach((c) => {
+    if (!c || !c.id) return;
+    ids[c.id] = 1;
+    const e = list.find((x) => x.cr === c.id) || list.find((x) => !x.cr && String(x.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
+    if (e) { e.cr = c.id; e.gone = false; if (!String(e.name || '').trim()) { e.name = c.name; e.short = String(c.name).slice(0, 24); } }
+    else list.push({ tab: 'auto', name: c.name, short: String(c.name).slice(0, 24), rules: [], detail: '', cr: c.id });
+  });
+  list.forEach((e) => { if (e.cr && !ids[e.cr]) e.gone = true; });
+  this.saveSettings({ classes: list });
+  this.setState({ panel: 'inbox', menu: false, syncing: false, syncErr: '' });
+}
+/* talk to the extension through bridge.js */
+askExt(msg, ms) {
+  return new Promise((resolve) => {
+    const id = 'q' + Date.now() + Math.random().toString(36).slice(2);
+    const done = (res) => { clearTimeout(t); window.removeEventListener('message', on); resolve(res || { ok: false, error: 'no reply' }); };
+    const t = setTimeout(() => done({ ok: false, error: 'the extension did not answer. is it installed and reloaded?' }), ms || 180000);
+    const on = (e) => { if (e.source === window && e.data && e.data.bbReply && e.data.bbReply.id === id) done(e.data.bbReply.res); };
+    window.addEventListener('message', on);
+    window.postMessage({ bbAsk: { id: id, msg: msg } }, location.origin);
+  });
+}
+syncNow() {
+  this.setState({ syncing: true, syncErr: '' });
+  this.askExt({ bbSync: { au: this.inboxData().au || '' } }).then((res) => {
+    if (res && res.ok && res.inbox) this.takeInbox(res.inbox);
+    else this.setState({ syncing: false, syncErr: (res && res.error) || 'no reply' });
+  });
+}
+packOf(id) {
+  this.packs = this.packs || {};
+  if (this.packs[id] === undefined && window.bbApi) { this.packs[id] = null; window.bbApi.kvGet('bb-inbox:' + id).then((p) => { this.packs[id] = p || false; this.forceUpdate(); }); }
+  return this.packs[id] || null;
+}
+/* get one assignment's files and instructions from Classroom, so they can be checked before running */
+reviewItem(id) {
+  const API = window.bbApi;
+  const it = this.inboxData().items.find((x) => x.id === id);
+  if (!it || !API) return;
+  this.setIst(id, { stage: 'fetching', err: '' });
+  this.askExt({ bbFetch: { url: it.url } }).then(async (res) => {
+    if (!res || !res.ok) { this.setIst(id, { stage: 'new', err: "couldn't get it from classroom: " + ((res && res.error) || 'no reply') }); return; }
+    const files = [], failed = (res.failed || []).slice();
+    for (const f of (res.files || []).slice(0, 3)) {
+      try {
+        const blob = await (await fetch(f.url)).blob();
+        const data = await API.readFile(new File([blob], f.name, { type: f.type || blob.type }));
+        if (!data) { failed.push({ name: f.name, note: "badgerbox couldn't open it" }); continue; }
+        if (f.pdf) { try { const pb = await (await fetch(f.pdf)).blob(); const d2 = await API.readFile(new File([pb], 'pages.pdf', { type: 'application/pdf' })); if (d2 && d2.pages && d2.pages.length) data.pages = d2.pages; } catch (err) {} }
+        files.push({ name: f.name, data: data });
+      } catch (err) { failed.push({ name: f.name, note: "badgerbox couldn't open it" }); }
+    }
+    (res.files || []).slice(3).forEach((f) => failed.push({ name: f.name, note: 'left out, 3 files max per run' }));
+    const pack = { title: res.title || it.title, text: res.text || '', context: res.context || [], files: files, failed: failed };
+    this.packs = this.packs || {}; this.packs[id] = pack;
+    await API.kvSet('bb-inbox:' + id, pack);
+    this.setIst(id, { stage: 'review', err: '', roles: files.map(() => false), text: null });
+  });
+}
+classFor(it) {
+  const list = Array.isArray(this.settings().classes) ? this.settings().classes : [];
+  return list.find((c) => c.cr === it.cid) || list.find((c) => String(c.name || '').trim().toLowerCase() === String(it.cls || '').trim().toLowerCase()) || null;
+}
+payloadForItem(id) {
+  const API = window.bbApi;
+  const it = this.inboxData().items.find((x) => x.id === id);
+  const pack = this.packOf(id), st = this.inboxState()[id] || {};
+  if (!it || !pack || !API) return null;
+  const roles = st.roles || [];
+  const flat = API.flatten(pack.files.map((f, i) => ({ name: f.name, data: f.data, ref: !!roles[i], no: i + 1 })), 0);
+  const instr = st.text != null ? st.text : pack.text;
+  const cl = this.classFor(it);
+  const sets = this.settings();
+  const main = pack.files.filter((f, i) => !roles[i])[0] || pack.files[0] || null;
+  const fromPdf = flat.fileInfo.some((f) => f.origin === 'pdf' && f.role !== 'reference');
+  return {
+    tab: 'auto',
+    text: ['Assignment from Google Classroom: "' + it.title + '" (' + it.cls + ').', String(instr || '').trim() ? "The teacher's instructions:\n" + String(instr).trim() : '', flat.text].filter(Boolean).join('\n\n'),
+    context: (pack.context || []).map((c) => c.name + ':\n' + c.text).join('\n\n'),
+    fileInfo: flat.fileInfo, keep: flat.keep, files: flat.files,
+    cls: cl ? { name: cl.name, rules: (cl.rules || []).map((r) => String(r).trim()).filter(Boolean) } : (it.cls ? { name: it.cls, rules: [] } : null),
+    myVoice: !!(this.state || {}).myVoice, voice: (this.state || {}).myVoice ? String(sets.voice || '').slice(0, 6000) : '',
+    meta: { origin: flat.keep[0] ? flat.keep[0].kind : (fromPdf ? 'pdf' : (flat.files.some((x) => /^image\//.test(x.type || '')) ? 'image' : 'text')), fromPdf: fromPdf, fileName: main ? main.name : it.title, tab: 'auto', v2: true, inbox: id }
+  };
+}
+/* one at a time: the next queued assignment runs when the last one is back */
+pump() {
+  const API = window.bbApi;
+  if (this.busyId || !API) return;
+  const st = this.inboxState();
+  const next = Object.keys(st).filter((k) => st[k].stage === 'queued').sort((a, b) => (st[a].at || 0) - (st[b].at || 0))[0];
+  if (!next) return;
+  const pack = this.packOf(next);
+  if (!pack) { if (this.packs && this.packs[next] === false) this.setIst(next, { stage: 'new', err: 'its files are gone. review it again.' }); else setTimeout(() => this.pump(), 300); return; }
+  const p = this.payloadForItem(next);
+  this.busyId = next;
+  this.setIst(next, { stage: 'running', started: Date.now(), err: '' });
+  clearInterval(this.inboxTick); this.inboxTick = setInterval(() => this.forceUpdate(), 1000);
+  API.solve(p).then((res) => {
+    this.busyId = null;
+    clearInterval(this.inboxTick);
+    this.loadRuns();
+    if (res && res.source === 'model') {
+      const qs = res.questions || [];
+      this.setIst(next, { stage: 'done', runId: res.id, n: qs.length, flags: qs.filter((q) => !q.sure).length, cost: res.cost || 0 });
+    } else {
+      const msg = res && res.source === 'offline' ? "badgerbox isn't running." : res && res.source === 'mock' ? 'no model is connected.' : ((res && res.error) || 'the run stopped.');
+      this.setIst(next, { stage: 'failed', err: msg + (res && res.refunded ? " this didn't use any of your runs." : '') });
+    }
+    this.pump();
+  });
+}
 patchFile(id, p) { this.setState({ files: ((this.state || {}).files || []).map((f) => f.id === id ? Object.assign({}, f, p) : f) }); }
 dropFile(id) { delete this.fileData[id]; this.setState({ files: ((this.state || {}).files || []).filter((f) => f.id !== id) }); }
 /* what gets sent: the same shape the old screen sent, so past runs and the answers screen read it the same way */
@@ -516,9 +715,21 @@ const rs = s.runStage || 0;
 const filled = stage === 'done' ? 24 : Math.min(rs ? 23 : 18, Math.round(24 * elapsed / est));
 const STEPS = ['working every question, then checking each one a second way', 'writing the answers on your worksheet'];
 const past = API ? API.history() : [];
+const page = (n) => document.documentElement.dataset.page ? n + '.html' : ({ answers: 'Answers', app: 'Drop' }[n] + '.dc.html');
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
+const extOn = !!document.documentElement.dataset.bbExt;
+const ib = this.inboxData();
+const ist = this.inboxState();
 const sets = this.settings();
 const classes = Array.isArray(sets.classes) ? sets.classes : [];
 const setClasses = (list) => this.saveSettings({ classes: list });
+const crClasses = classes.filter((c) => c.cr && !c.gone);
+const skipCr = {}; classes.forEach((c) => { if (c.cr && c.skip) skipCr[c.cr] = 1; });
+const countBy = {}; ib.items.forEach((x) => { countBy[x.cid] = (countBy[x.cid] || 0) + 1; });
+const rank = (x) => (x.status === 'missing' ? 0 : x.due ? 1 : 2);
+const shownItems = ib.items.filter((x) => !skipCr[x.cid]).slice().sort((a, b) => rank(a) - rank(b));
+const hiddenCount = ib.items.length - shownItems.length;
+const inboxCount = shownItems.filter((x) => !/done/.test((ist[x.id] || {}).stage || '')).length;
 const sampleWords = String(sets.voice || '').trim() ? String(sets.voice).trim().split(/\s+/).length : 0;
 const voiceAvail = !!(API && API.voiceTabs && API.voiceTabs());
 const todoList = (API && API.todos) ? API.todos() : [];
@@ -539,6 +750,66 @@ return {
   menuOpenAttr: s.menu ? 'true' : 'false',
   toggleMenu: () => this.setState({ menu: !s.menu }),
   openPast: () => this.setState({ panel: 'past', menu: false }),
+  openInbox: () => this.setState({ panel: panel === 'inbox' ? '' : 'inbox', menu: false }),
+  panelInbox: panel === 'inbox',
+  inboxBtn: 'classroom' + (inboxCount ? ' ' + inboxCount : ''),
+  inboxBtnBg: panel === 'inbox' ? '#FFFFFF' : '#000000',
+  inboxBtnFg: panel === 'inbox' ? '#000000' : '#FFFFFF',
+  inboxAgo: ib.at ? 'synced ' + ago(ib.at) : 'not synced yet',
+  extOn: extOn, noExt: !extOn,
+  syncing: !!s.syncing,
+  syncLabel: s.syncing ? 'syncing... about 20 seconds' : 'sync now',
+  syncNow: () => this.syncNow(),
+  hasSyncErr: !!s.syncErr, syncErr: s.syncErr || '',
+  clsFilter: !!s.clsFilter,
+  clsFilterAttr: s.clsFilter ? 'true' : 'false',
+  toggleClsFilter: () => this.setState({ clsFilter: !s.clsFilter }),
+  clsFilterLabel: 'classes' + (hiddenCount ? ' (' + hiddenCount + ' hidden)' : ''),
+  crClasses: crClasses.map((c) => ({ name: c.name, on: !c.skip, count: (countBy[c.cr] || 0) ? '(' + countBy[c.cr] + ')' : '', flip: () => setClasses(classes.map((x) => x === c ? Object.assign({}, x, { skip: !x.skip }) : x)) })),
+  noInbox: shownItems.length === 0,
+  noInboxText: ib.items.length ? 'nothing to show: every class with work is unticked.' : (ib.at ? 'nothing on your to-do list. nice.' : 'not synced yet.'),
+  inbox: shownItems.map((it) => {
+    const st = ist[it.id] || {};
+    const stage = st.stage || 'new';
+    const pack = stage === 'review' ? this.packOf(it.id) : null;
+    const roles = st.roles || [];
+    const pay = (pack && API) ? this.payloadForItem(it.id) : null;
+    const cost = pay ? API.costOf(pay) : 0;
+    const cl = this.classFor(it);
+    const runOk = !!pack && agreed;
+    return {
+      id: it.id, title: it.title, url: it.url,
+      sub: it.cls + ' · ' + (it.due ? 'due ' + it.due : (it.posted ? 'posted ' + it.posted + ', no due date' : 'no due date')),
+      badge: it.status === 'missing' ? 'missing' : 'assigned',
+      badgeBg: it.status === 'missing' ? '#FFFFFF' : '#000000', badgeFg: it.status === 'missing' ? '#000000' : '#FFFFFF',
+      isNew: stage === 'new', isFetching: stage === 'fetching', isReview: stage === 'review', isQueued: stage === 'queued', isRunning: stage === 'running', isDone: stage === 'done', isFailed: stage === 'failed',
+      hasErr: !!st.err, err: st.err || '',
+      review: () => this.reviewItem(it.id),
+      again: () => this.setIst(it.id, { stage: 'review', err: '' }),
+      unqueue: () => this.setIst(it.id, { stage: 'review' }),
+      later: () => this.setIst(it.id, { stage: 'new' }),
+      elapsed: st.started ? Math.round((Date.now() - st.started) / 1000) + 's' : '',
+      doneText: 'done: ' + (st.n || 0) + (st.n === 1 ? ' answer' : ' answers') + (st.flags ? ', ' + st.flags + ' need a look' : ', all checked'),
+      answersHref: page('answers') + '#run=' + (st.runId || ''),
+      downloadHref: page('answers') + '#run=' + (st.runId || '') + '&download',
+      noFiles: !!pack && !pack.files.length,
+      files: pack ? pack.files.map((f, i) => {
+        const d = f.data || {}, pg = (d.pages && d.pages.length) || (/^image\//.test(d.type || '') ? 1 : 0);
+        return { name: f.name, note: pg ? pg + (pg === 1 ? ' page' : ' pages') : (d.type === 'docx' ? 'Word file' : d.type === 'pptx' ? 'slides' : ''), roleLabel: roles[i] ? 'just for reference' : 'do this one', refAttr: roles[i] ? 'true' : 'false',
+          flip: () => { const r = roles.slice(); r[i] = !r[i]; this.setIst(it.id, { roles: r }); } };
+      }) : [],
+      failed: pack ? (pack.failed || []) : [],
+      context: pack ? (pack.context || []).map((c) => c.name + ' (' + String(c.text).split(/\s+/).length + ' words)') : [],
+      textId: 'bb-instr-' + it.id,
+      text: st.text != null ? st.text : (pack ? pack.text : ''),
+      onText: (e) => this.setIst(it.id, { text: e.target.value }),
+      cantRun: !runOk,
+      runBg: runOk ? '#FFFFFF' : '#000000', runFg: runOk ? '#000000' : '#8F8F8F',
+      runLabel: pack ? ('run · uses ' + cost) : 'loading...',
+      run: () => { if (runOk) { this.setIst(it.id, { stage: 'queued', at: Date.now(), cost: cost }); this.pump(); } },
+      classNote: cl && (cl.rules || []).filter((r) => String(r).trim()).length ? 'uses your ' + cl.name + ' rules' : 'no rules saved for this class yet (more > my classes)'
+    };
+  }),
   openExt: () => this.setState({ panel: 'ext', menu: false }),
   openClasses: () => this.setState({ panel: 'classes', menu: false }),
   openSettings: () => this.setState({ panel: 'settings', menu: false }),
@@ -548,6 +819,7 @@ return {
   panelTodo: panel === 'todo',
   classes: classes.map((c, i) => ({
     name: c.name || '', rules: (c.rules || []).join('\n'), nameId: 'bb-cls-name-' + i, rulesId: 'bb-cls-rules-' + i,
+    fromCr: !!c.cr, crNote: c.gone ? 'not in classroom anymore' : (c.skip ? 'from classroom, hidden in the inbox' : 'from classroom'),
     onName: (e) => setClasses(classes.map((x, k) => k === i ? Object.assign({}, x, { name: e.target.value, short: e.target.value.slice(0, 24) }) : x)),
     onRules: (e) => setClasses(classes.map((x, k) => k === i ? Object.assign({}, x, { rules: e.target.value.split('\n') }) : x)),
     remove: () => setClasses(classes.filter((_, k) => k !== i))

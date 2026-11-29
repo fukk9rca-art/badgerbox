@@ -295,6 +295,9 @@
   window.bbApi = {
     flatten: flatten,
     costOf: costOf,
+    /* small key-value store in IndexedDB for big things (the inbox keeps each assignment's files here) */
+    kvGet: idbGet,
+    kvSet: idbSet,
     status: status,
     isLive: function () { return status.live; },
     serverStale: function () { return !!status.stale; },

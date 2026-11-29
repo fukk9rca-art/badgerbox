@@ -325,7 +325,12 @@ choose() {
   const API = window.bbApi;
   let sample = false;
   try { sample = sessionStorage.getItem('bb-sample') === '1' || /#sample/.test(location.hash || ''); sessionStorage.removeItem('bb-sample'); } catch (err) {}
-  const live = !sample && API && API.lastRun();
+  // opened from the classroom inbox: answers.html#run=<id> (and &download to start the download)
+  const hm = /#run=([\w-]+)/.exec(location.hash || '');
+  const fromHist = hm && API ? (API.history().filter((h) => h.id === hm[1])[0] || null) : null;
+  if (fromHist) this.openRunId = hm[1];
+  this.dlOnOpen = /[#&]download\b/.test(location.hash || '');
+  const live = !sample && API && (fromHist ? fromHist.run : API.lastRun());
   if (live && live.source === 'model' && Array.isArray(live.questions) && live.questions.length) { this.run = live; this.live = true; }
   else { this.run = this.sampleRun(); this.live = false; }
   this.prep();
@@ -335,12 +340,13 @@ componentDidMount() {
   if (!this.run) this.choose();
   this.pages = this.pages || []; this.orig = this.orig || []; this.dims = this.dims || {};
   if (this.live && API) {
-    Promise.all([API.loadRunFiles(), API.loadRunOrig()]).then((v) => {
+    (this.openRunId ? API.openRun(this.openRunId) : Promise.resolve()).then(() => Promise.all([API.loadRunFiles(), API.loadRunOrig()])).then((v) => {
       this.allImgs = (v[0] || []).filter((f) => /^image\//.test(f.type || ''));
       this.pages = this.allImgs.map((f, gi) => Object.assign({}, f, { gi: gi })).filter((f) => !f.ref);
       this.orig = v[1] || [];
       this.pages.forEach((p) => this.dimOf(p.url));
       this.forceUpdate();
+      if (this.dlOnOpen && this.dlNow) { this.dlOnOpen = false; setTimeout(() => { if (this.dlNow) this.dlNow(); }, 400); }
     });
   }
   this.startFlicker();
@@ -510,6 +516,7 @@ const parts = AF.map((f, k) => {
     pages: pgs.map((p) => ({ url: p.url, items: itemsOn(p) })),
     answers: qi.map((i) => ({ i: i, n: numOf(i), text: QL[i].text, line: lineOf(i), anchor: QL[i].anchor, steps: QL[i].steps })) };
 });
+this.dlNow = () => { if (nFlag > 0) { this.setState({ confirmDl: true }); return; } doDownload(); };
 const doDownload = () => {
   this.setState({ confirmDl: false, dlErr: '' });
   if (!SH) return;
