@@ -531,7 +531,7 @@ askExt(msg, ms) {
 }
 syncNow() {
   this.setState({ syncing: true, syncErr: '' });
-  this.askExt({ bbSync: { au: this.inboxData().au || '' } }).then((res) => {
+  this.askExt({ bbSync: { au: '' } }).then((res) => {
     if (res && res.ok && res.inbox) this.takeInbox(res.inbox);
     else this.setState({ syncing: false, syncErr: (res && res.error) || 'no reply' });
   });
