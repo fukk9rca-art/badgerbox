@@ -93,6 +93,7 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 <button type="button" class="bb-btn" aria-expanded="{{ clsFilterAttr }}" onClick="{{ toggleClsFilter }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">{{ clsFilterLabel }}</button>
 <button type="button" class="bb-btn" onClick="{{ closePanels }}" style="margin-left: auto; min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">close</button></div>
 <sc-if value="{{ noExt }}" hint-placeholder-val="{{ false }}"><div style="color: #BDBDBD; max-width: 80ch">to fill this, open Google Classroom's To-do page, click the badger and press <span style="color: #FFFFFF; font-weight: 700">sync my to-do list</span>. (if you just updated the extension, reload it on your extensions page first.)</div></sc-if>
+<sc-if value="{{ hasShort }}" hint-placeholder-val="{{ false }}"><div role="status" style="padding: 8px 2ch; border: 1px solid #FFFFFF">{{ shortText }}</div></sc-if>
 <sc-if value="{{ hasSyncErr }}" hint-placeholder-val="{{ false }}"><div role="alert" style="padding: 8px 2ch; border: 1px solid #FFFFFF">couldn't sync: {{ syncErr }}</div></sc-if>
 <sc-if value="{{ clsFilter }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 2ch; border: 1px solid #6E6E6E; max-width: 900px">
@@ -497,7 +498,7 @@ takeInbox(data) {
   const st = this.inboxState();
   Object.keys(st).forEach((k) => { if (!keep[k] && !/running|queued/.test(st[k].stage || '')) delete st[k]; });
   this.saveIst(st);
-  try { localStorage.setItem('bb-inbox', JSON.stringify({ at: data.at || Date.now(), au: data.au || '0', classes: data.classes || [], items: items })); } catch (err) {}
+  try { localStorage.setItem('bb-inbox', JSON.stringify({ at: data.at || Date.now(), au: data.au || '0', classes: data.classes || [], items: items, counts: data.counts || null })); } catch (err) {}
   // keep my classes in step with Classroom: new classes are added, ones you left are marked
   const sets = this.settings(), list = (Array.isArray(sets.classes) ? sets.classes : []).map((c) => Object.assign({}, c)), ids = {};
   (data.classes || []).forEach((c) => {
@@ -755,7 +756,9 @@ return {
   inboxBtn: 'classroom' + (inboxCount ? ' ' + inboxCount : ''),
   inboxBtnBg: panel === 'inbox' ? '#FFFFFF' : '#000000',
   inboxBtnFg: panel === 'inbox' ? '#000000' : '#FFFFFF',
-  inboxAgo: ib.at ? 'synced ' + ago(ib.at) : 'not synced yet',
+  inboxAgo: ib.at ? 'synced ' + ago(ib.at) + (ib.counts ? ' \u00b7 ' + ib.counts.missing + ' missing, ' + ib.counts.assigned + ' assigned' : '') : 'not synced yet',
+  hasShort: !!(ib.counts && (ib.counts.missing < ib.counts.missingSays || ib.counts.assigned < ib.counts.assignedSays)),
+  shortText: ib.counts ? 'classroom says ' + ib.counts.missingSays + ' missing and ' + ib.counts.assignedSays + ' assigned, but only some came through. press sync now again, it can take a second try while classroom loads.' : '',
   extOn: extOn, noExt: !extOn,
   syncing: !!s.syncing,
   syncLabel: s.syncing ? 'syncing... about 20 seconds' : 'sync now',

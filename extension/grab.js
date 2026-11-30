@@ -241,7 +241,13 @@ function readTodo() {
       section: sec ? texts(sec).join(' ').slice(0, 40) : ''
     });
   });
-  return { au: au, status: status, signedOut: signedOut, classes: classes, items: items };
+  // how many Classroom says each date group holds ("Last week 4"), to tell when the list has finished loading
+  let expected = 0;
+  document.querySelectorAll('button[aria-expanded][aria-label]').forEach((b) => {
+    const m = /^(.*\S)\s+(\d+)$/.exec(b.getAttribute('aria-label') || '');
+    if (m && !b.closest('[aria-hidden="true"]') && (!b.checkVisibility || b.checkVisibility({ checkVisibilityCSS: true }))) expected += Number(m[2]);
+  });
+  return { au: au, status: status, signedOut: signedOut, classes: classes, items: items, expected: expected };
 }
 // ---- runs inside a Classroom To-do page: opens the collapsed date groups ("Last week 4") so their work shows
 function expandTodo() {
@@ -251,4 +257,10 @@ function expandTodo() {
     if (m && Number(m[2]) > 0 && !b.closest('[aria-hidden="true"]')) { b.click(); n++; }
   });
   return n;
+}
+// ---- runs inside a Classroom To-do page: scrolls to the bottom, in case the list loads more as you scroll
+function scrollTodo() {
+  window.scrollTo(0, document.documentElement.scrollHeight);
+  document.querySelectorAll('main, [role="main"], [role="list"], ol, ul').forEach((el) => { if (el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight; });
+  return true;
 }

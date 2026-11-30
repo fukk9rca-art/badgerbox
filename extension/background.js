@@ -48,24 +48,35 @@ async function inBackground(url, work) {
   }
 }
 
-// One To-do list (Assigned or Missing). Classroom draws the list after the page loads, so read it until
-// it stops changing, then open the collapsed date groups and read again.
+// One To-do list (Assigned or Missing). Classroom draws the list a while after the page loads, and the
+// date groups ("Last week 4") start folded. So: wait until the list has really loaded, open every folded
+// group (opening one can show more), and keep reading until the count stops growing.
 async function readList(url) {
   return inBackground(url, async (tabId) => {
-    let last = null, same = 0;
-    for (let k = 0; k < 24; k++) {
-      await wait(700);
-      const r = await run(tabId, readTodo);
-      if (!r) continue;
-      if (r.signedOut) throw new Error('sign into Google Classroom in this browser first');
-      const sig = r.classes.length + ':' + r.items.map((x) => x.id).join(',');
-      if (r.classes.length && sig === last) { if (++same >= 1) break; } else same = 0;
-      last = sig;
+    const sigOf = (r) => r.classes.length + ':' + r.expected + ':' + r.items.map((x) => x.id).join(',');
+    const settle = async (maxMs, minMs) => {
+      const t0 = Date.now(); let last = '', same = 0, r = null;
+      while (Date.now() - t0 < maxMs) {
+        await wait(800);
+        await run(tabId, scrollTodo);
+        const got = await run(tabId, readTodo);
+        if (!got) continue;
+        if (got.signedOut) throw new Error('sign into Google Classroom in this browser first');
+        r = got;
+        const sig = sigOf(got);
+        same = sig === last ? same + 1 : 0; last = sig;
+        const full = got.items.length > 0 && got.items.length >= got.expected;
+        if (got.classes.length && Date.now() - t0 > (minMs || 0) && ((full && same >= 1) || same >= 4)) break;
+      }
+      return r;
+    };
+    let r = await settle(30000, 2500);
+    for (let round = 0; round < 4; round++) {
+      const opened = await run(tabId, expandTodo);
+      if (!opened) break;
+      r = await settle(15000, 1500) || r;
     }
-    if (await run(tabId, expandTodo)) await wait(1500);
-    const r = await run(tabId, readTodo);
     if (!r) throw new Error('could not read the To-do page');
-    if (r.signedOut) throw new Error('sign into Google Classroom in this browser first');
     return r;
   });
 }
@@ -78,7 +89,8 @@ async function syncTodo(au) {
   assigned.items.forEach((x) => { items[x.id] = Object.assign({}, x, { status: 'assigned' }); });
   missing.items.forEach((x) => { items[x.id] = Object.assign({}, items[x.id] || {}, x, { status: 'missing' }); });
   const classes = assigned.classes.length ? assigned.classes : missing.classes;
-  return { au: au, at: Date.now(), classes: classes, items: Object.keys(items).map((k) => items[k]) };
+  return { au: au, at: Date.now(), classes: classes, items: Object.keys(items).map((k) => items[k]),
+    counts: { assigned: assigned.items.length, assignedSays: assigned.expected || 0, missing: missing.items.length, missingSays: missing.expected || 0 } };
 }
 
 // One assignment: its instructions, attached files and video transcripts, the same things the popup gets.
