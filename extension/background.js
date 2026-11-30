@@ -92,6 +92,7 @@ async function readList(url) {
 async function syncTodo(au) {
   const base = 'https://classroom.google.com/u/' + au + '/a/';
   const assigned = await readList(base + 'not-turned-in/all');
+  if (!assigned.classes.length && !assigned.items.length) return { au: au, at: Date.now(), classes: [], items: [], counts: { assigned: 0, assignedSays: 0, missing: 0, missingSays: 0 } };
   const missing = await readList(base + 'missing/all');
   const items = {};
   assigned.items.forEach((x) => { items[x.id] = Object.assign({}, x, { status: 'assigned' }); });
@@ -138,9 +139,18 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       // which Google account Classroom is on (/u/1/ ...): what was asked, else an open Classroom tab, else last time
       let tabAu = '';
       try { const tabs = await chrome.tabs.query({ url: 'https://classroom.google.com/*' }); for (const t of tabs) { const m = /\/u\/(\d{1,2})\//.exec(t.url || ''); if (m) { tabAu = m[1]; break; } } } catch (err) {}
-      const au = /^\d{1,2}$/.test(String(msg.bbSync.au || '')) ? String(msg.bbSync.au) : (tabAu || store.au || '0');
-      await chrome.storage.local.set({ au: au });
-      const data = await syncTodo(au);
+      // try the likeliest Google account first; if it has no classes, it's the wrong account, so try the next
+      const asked = /^\d{1,2}$/.test(String(msg.bbSync.au || '')) ? String(msg.bbSync.au) : '';
+      const tries = [asked, tabAu, store.au, '0', '1', '2', '3'].filter((x, i, a) => x && a.indexOf(x) === i);
+      let data = null;
+      for (const au of tries) {
+        let got = null;
+        try { got = await syncTodo(au); } catch (err) { if (/sign into/.test(err.message)) continue; throw err; }
+        if (!data) data = got;
+        if (got.classes.length || got.items.length) { data = got; break; }
+      }
+      if (!data || !data.classes.length) throw new Error("couldn't find your classes. open Google Classroom in this browser (signed into your school account), then sync again.");
+      await chrome.storage.local.set({ au: data.au });
       // started from the popup on Classroom: open badgerbox on the inbox with it
       if (msg.bbSync.open) await deliver(msg.bbSync.home || await homeOf(), { inbox: data }, '#inbox');
       return { ok: true, inbox: data };
