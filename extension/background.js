@@ -14,8 +14,8 @@ function whenLoaded(tabId) {
   });
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function run(tabId, func) {
-  const out = await chrome.scripting.executeScript({ target: { tabId: tabId }, func: func });
+async function run(tabId, func, args) {
+  const out = await chrome.scripting.executeScript({ target: { tabId: tabId }, func: func, args: args || [] });
   return out && out[0] ? out[0].result : null;
 }
 
@@ -71,13 +71,21 @@ async function readList(url) {
       return r;
     };
     let r = await settle(30000, 2500);
-    for (let round = 0; round < 4; round++) {
-      const opened = await run(tabId, expandTodo);
-      if (!opened) break;
-      r = await settle(15000, 1500) || r;
-    }
     if (!r) throw new Error('could not read the To-do page');
-    return r;
+    // Classroom folds every other group when you open one, so open each group in turn and keep
+    // everything seen along the way.
+    const all = {};
+    const keep = (got) => { if (got) got.items.forEach((x) => { all[x.id] = x; }); };
+    keep(r);
+    const groups = (await run(tabId, todoGroups)) || [];
+    for (const g of groups) {
+      if (!g.count) continue;
+      await run(tabId, openTodoGroup, [g.name]);
+      const got = await settle(12000, 1200);
+      keep(got);
+      if (got) r = got;
+    }
+    return Object.assign({}, r, { items: Object.keys(all).map((k) => all[k]) });
   });
 }
 

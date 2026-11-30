@@ -797,7 +797,7 @@ return {
   shortText: ib.counts ? 'classroom says ' + ib.counts.missingSays + ' missing and ' + ib.counts.assignedSays + ' assigned, but only some came through. press sync now again, it can take a second try while classroom loads.' : '',
   extOn: extOn, noExt: !extOn,
   syncing: !!s.syncing,
-  syncLabel: s.syncing ? 'syncing... about 20 seconds' : 'sync now',
+  syncLabel: s.syncing ? 'syncing... about a minute' : 'sync now',
   syncNow: () => this.syncNow(),
   hasSyncErr: !!s.syncErr, syncErr: s.syncErr || '',
   clsFilter: !!s.clsFilter,
