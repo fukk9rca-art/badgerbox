@@ -132,7 +132,7 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 <sc-if value="{{ it.isReview }}" hint-placeholder-val="{{ false }}">
 <div class="bb-reviewbox" style="display: flex; flex-direction: column; gap: 12px; margin-left: 2ch; padding: 16px 2ch; border: 2px solid #FFFFFF; box-shadow: 6px 6px 0 #6E6E6E">
 <div style="font-weight: 700">check what goes in, then run it.</div>
-<sc-if value="{{ it.noFiles }}" hint-placeholder-val="{{ false }}"><div style="color: #BDBDBD">{{ it.noFilesText }}</div></sc-if>
+<sc-if value="{{ it.noFiles }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><span style="flex: 1 1 30ch; color: #BDBDBD">{{ it.noFilesText }}</span><a href="{{ it.url }}" target="_blank" rel="noopener" class="bb-inv" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 2ch; background: #FFFFFF; color: #000000; border: 2px solid #FFFFFF; font-weight: 700; text-decoration: none">open in classroom</a></div></sc-if>
 <sc-for list="{{ it.links }}" as="l" hint-placeholder-count="0">
 <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 6px 1ch; border: 1px dashed #6E6E6E"><span style="font-weight: 700">{{ l.site }}</span><span style="flex: 1 1 22ch; min-width: 0; color: #BDBDBD; overflow-wrap: anywhere">{{ l.label }}</span><a href="{{ l.url }}" target="_blank" rel="noopener" style="color: #FFFFFF">open it</a></div>
 </sc-for>

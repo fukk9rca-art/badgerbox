@@ -279,14 +279,14 @@ function todoGroups() {
   const out = [];
   document.querySelectorAll('button[aria-expanded][aria-label]').forEach((b) => {
     const m = /^(.*\S)\s+(\d+)$/.exec(b.getAttribute('aria-label') || '');
-    if (m && !b.closest('[aria-hidden="true"]') && !out.some((g) => g.name === m[1])) out.push({ name: m[1], count: Number(m[2]), open: b.getAttribute('aria-expanded') === 'true' });
+    if (m && !b.closest('[aria-hidden="true"]') && (!b.checkVisibility || b.checkVisibility({ checkVisibilityCSS: true })) && !out.some((g) => g.name === m[1])) out.push({ name: m[1], count: Number(m[2]), open: b.getAttribute('aria-expanded') === 'true' });
   });
   return out;
 }
 function openTodoGroup(name) {
   let did = false;
   document.querySelectorAll('button[aria-expanded][aria-label]').forEach((b) => {
-    if (did || b.closest('[aria-hidden="true"]')) return;
+    if (did || b.closest('[aria-hidden="true"]') || (b.checkVisibility && !b.checkVisibility({ checkVisibilityCSS: true }))) return;
     const m = /^(.*\S)\s+(\d+)$/.exec(b.getAttribute('aria-label') || '');
     if (m && m[1] === name) { if (b.getAttribute('aria-expanded') === 'false') b.click(); did = true; }
   });
@@ -294,6 +294,10 @@ function openTodoGroup(name) {
 }
 // ---- runs inside a Classroom To-do page: scrolls to the bottom, in case the list loads more as you scroll
 function scrollTodo() {
+  // a long group only shows its first few until you press its "View all" button
+  document.querySelectorAll('button').forEach((b) => {
+    if (/^\s*view all\s*$/i.test(b.textContent || '') && !b.closest('[aria-hidden="true"]') && (!b.checkVisibility || b.checkVisibility({ checkVisibilityCSS: true }))) b.click();
+  });
   window.scrollTo(0, document.documentElement.scrollHeight);
   document.querySelectorAll('main, [role="main"], [role="list"], ol, ul').forEach((el) => { if (el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight; });
   return true;
