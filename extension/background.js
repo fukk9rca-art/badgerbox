@@ -101,9 +101,9 @@ async function fetchOne(url) {
     for (let k = 0; k < 16; k++) {
       await wait(700);
       got = await run(tabId, collect);
-      if (got && (got.links.length || got.videos.length > 0 || (got.text || '').length > 30)) { await wait(800); got = await run(tabId, collect) || got; break; }
+      if (got && (got.links.length || got.videos.length > 0 || (got.other || []).length || (got.text || '').length > 30)) { await wait(800); got = await run(tabId, collect) || got; break; }
     }
-    return got || { title: '', text: '', links: [], videos: [], au: null };
+    return got || { title: '', text: '', links: [], videos: [], other: [], au: null };
   });
   const files = [], failed = [], context = [];
   await Promise.all((info.links || []).slice(0, 6).map((l) => grab(l, info.au).then((f) => files.push(f), (err) => failed.push({ name: l.label || 'attached file', note: err.message }))));
@@ -111,7 +111,7 @@ async function fetchOne(url) {
     name: 'video: ' + t.title,
     text: ('YouTube video "' + t.title + '"' + (t.channel ? ' by ' + t.channel : '') + ' (https://youtu.be/' + v.id + '). Transcript of what is said' + (t.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + t.text).slice(0, 30000)
   }), (err) => failed.push({ name: 'video: ' + (v.label || v.id), note: err.message }))));
-  return { title: String(info.title || '').replace(/\s*[-|]\s*Google Classroom\s*$/i, ''), text: info.text || '', files: files, failed: failed, context: context };
+  return { title: String(info.title || '').replace(/\s*[-|]\s*Google Classroom\s*$/i, ''), text: info.text || '', files: files, failed: failed, context: context, links: (info.other || []).slice(0, 8) };
 }
 
 const homeOf = async () => (await chrome.storage.local.get({ home: 'http://localhost:3000' })).home;

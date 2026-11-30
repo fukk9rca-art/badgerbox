@@ -5,7 +5,7 @@ const MAX_BYTES = 15 * 1024 * 1024;
 
 // ---- runs inside the assignment page
 function collect() {
-  const out = { title: document.title || '', text: '', links: [], videos: [], au: null };
+  const out = { title: document.title || '', text: '', links: [], videos: [], other: [], au: null };
   const seen = {};
   const au = /\/u\/(\d+)\//.exec(location.pathname);
   out.au = au ? au[1] : null;
@@ -48,6 +48,21 @@ function collect() {
     document.querySelectorAll('iframe[src]').forEach((f) => { if (shown(f)) video(f.src, f.title); });
   }
   if (!onClassroom || onAssignment) document.querySelectorAll('a[href]').forEach((a) => { if (shown(a)) scan(a.href, a.getAttribute('aria-label') || a.title || a.innerText); });
+  // other links on the assignment (Wordwall, Gimkit, Wayground, a website...): listed so you can see what it asks for
+  if (onClassroom && onAssignment) {
+    const oseen = {};
+    document.querySelectorAll('a[href]').forEach((a) => {
+      if (!shown(a) || out.other.length >= 8) return;
+      let href = a.href;
+      try { const u = new URL(href); if (/(^|\.)google\.com$/.test(u.hostname) && u.pathname === '/url') href = u.searchParams.get('q') || href; } catch (err) { return; }
+      let host = '';
+      try { host = new URL(href).hostname.replace(/^www\./, ''); } catch (err) { return; }
+      if (!/^https?:/.test(href) || /(^|\.)(google\.com|youtube\.com|youtu\.be|gstatic\.com|googleusercontent\.com)$/.test(host) || oseen[href]) return;
+      oseen[href] = 1;
+      const label = String(a.getAttribute('aria-label') || a.title || a.innerText || '').replace(/^Attachment:\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 100);
+      out.other.push({ url: href.slice(0, 500), host: host.slice(0, 80), label: label });
+    });
+  }
 
   const picked = String(window.getSelection ? window.getSelection() : '').trim();
   if (picked.length > 20) { out.text = picked.slice(0, 4000); return out; }
