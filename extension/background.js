@@ -66,7 +66,7 @@ async function readList(url) {
         const sig = sigOf(got);
         same = sig === last ? same + 1 : 0; last = sig;
         const full = got.items.length > 0 && got.items.length >= got.expected;
-        if (got.classes.length && Date.now() - t0 > (minMs || 0) && ((full && same >= 1) || same >= 4)) break;
+        if (got.classes.length && Date.now() - t0 > (minMs || 0) && ((full && same >= 1) || same >= 6)) break;
       }
       return r;
     };
@@ -81,7 +81,7 @@ async function readList(url) {
     for (const g of groups) {
       if (!g.count) continue;
       await run(tabId, openTodoGroup, [g.name]);
-      const got = await settle(12000, 1200);
+      const got = await settle(25000, 2500);
       keep(got);
       if (got) r = got;
     }
@@ -134,8 +134,11 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (msg.bbHello) { respond({ ok: true, version: chrome.runtime.getManifest().version }); return; }
   if (msg.bbSync) {
     (async () => {
-      const store = await chrome.storage.local.get({ au: '0' });
-      const au = /^\d{1,2}$/.test(String(msg.bbSync.au || '')) ? String(msg.bbSync.au) : store.au;
+      const store = await chrome.storage.local.get({ au: '' });
+      // which Google account Classroom is on (/u/1/ ...): what was asked, else an open Classroom tab, else last time
+      let tabAu = '';
+      try { const tabs = await chrome.tabs.query({ url: 'https://classroom.google.com/*' }); for (const t of tabs) { const m = /\/u\/(\d{1,2})\//.exec(t.url || ''); if (m) { tabAu = m[1]; break; } } } catch (err) {}
+      const au = /^\d{1,2}$/.test(String(msg.bbSync.au || '')) ? String(msg.bbSync.au) : (tabAu || store.au || '0');
       await chrome.storage.local.set({ au: au });
       const data = await syncTodo(au);
       // started from the popup on Classroom: open badgerbox on the inbox with it

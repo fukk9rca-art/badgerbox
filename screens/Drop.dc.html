@@ -523,7 +523,7 @@ askExt(msg, ms) {
   return new Promise((resolve) => {
     const id = 'q' + Date.now() + Math.random().toString(36).slice(2);
     const done = (res) => { clearTimeout(t); window.removeEventListener('message', on); resolve(res || { ok: false, error: 'no reply' }); };
-    const t = setTimeout(() => done({ ok: false, error: 'the extension did not answer. is it installed and reloaded?' }), ms || 180000);
+    const t = setTimeout(() => done({ ok: false, error: 'the extension did not answer. is it installed and reloaded?' }), ms || 420000);
     const on = (e) => { if (e.source === window && e.data && e.data.bbReply && e.data.bbReply.id === id) done(e.data.bbReply.res); };
     window.addEventListener('message', on);
     window.postMessage({ bbAsk: { id: id, msg: msg } }, location.origin);
@@ -786,7 +786,7 @@ return {
   shortText: ib.counts ? 'classroom says ' + ib.counts.missingSays + ' missing and ' + ib.counts.assignedSays + ' assigned, but only some came through. press sync now again, it can take a second try while classroom loads.' : '',
   extOn: extOn, noExt: !extOn,
   syncing: !!s.syncing,
-  syncLabel: s.syncing ? 'syncing... about a minute' : 'sync now',
+  syncLabel: s.syncing ? 'syncing... 1 to 3 minutes' : 'sync now',
   syncNow: () => this.syncNow(),
   hasSyncErr: !!s.syncErr, syncErr: s.syncErr || '',
   clsFilter: !!s.clsFilter,
