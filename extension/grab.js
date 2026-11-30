@@ -273,6 +273,25 @@ function expandTodo() {
   });
   return n;
 }
+// ---- runs inside a Classroom To-do page: the date groups and how many each has. Classroom only lets one
+// group be open at a time (opening one folds the others), so the background opens them one by one.
+function todoGroups() {
+  const out = [];
+  document.querySelectorAll('button[aria-expanded][aria-label]').forEach((b) => {
+    const m = /^(.*\S)\s+(\d+)$/.exec(b.getAttribute('aria-label') || '');
+    if (m && !b.closest('[aria-hidden="true"]') && !out.some((g) => g.name === m[1])) out.push({ name: m[1], count: Number(m[2]), open: b.getAttribute('aria-expanded') === 'true' });
+  });
+  return out;
+}
+function openTodoGroup(name) {
+  let did = false;
+  document.querySelectorAll('button[aria-expanded][aria-label]').forEach((b) => {
+    if (did || b.closest('[aria-hidden="true"]')) return;
+    const m = /^(.*\S)\s+(\d+)$/.exec(b.getAttribute('aria-label') || '');
+    if (m && m[1] === name) { if (b.getAttribute('aria-expanded') === 'false') b.click(); did = true; }
+  });
+  return did;
+}
 // ---- runs inside a Classroom To-do page: scrolls to the bottom, in case the list loads more as you scroll
 function scrollTodo() {
   window.scrollTo(0, document.documentElement.scrollHeight);
