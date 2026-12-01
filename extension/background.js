@@ -116,11 +116,12 @@ async function fetchOne(url) {
       const has = r.links.length || r.videos.length || (r.other || []).length || (r.text || '').length > 30;
       const sig = r.links.length + ':' + r.videos.length + ':' + (r.other || []).length + ':' + (r.text || '').length;
       same = sig === last ? same + 1 : 0; last = sig;
-      if (has && same >= 2) break;
+      // attachments and add-on cards show up after the text, so give them a few seconds before stopping
+      if (has && same >= 2 && (k >= 7 || r.links.length || r.videos.length || (r.other || []).length)) break;
     }
     return got || { title: '', text: '', links: [], videos: [], other: [], au: null };
   };
-  const empty = (r) => !r.links.length && !r.videos.length && !(r.other || []).length && !(r.text || '').trim();
+  const empty = (r) => !r.links.length && !r.videos.length && !(r.other || []).length;
   let info = await inBackground(url, read);
   // Classroom sometimes doesn't draw an assignment in a tab nobody is looking at. Then read it in a small
   // window of its own (not focused), which closes itself when done.
