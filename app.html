@@ -108,20 +108,23 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 </sc-if>
 <sc-if value="{{ noInbox }}" hint-placeholder-val="{{ false }}"><div style="color: #A8A8A8">{{ noInboxText }}</div></sc-if>
 <div style="display: flex; flex-direction: column; max-width: 1100px">
-<sc-for list="{{ inboxGroups }}" as="g" hint-placeholder-count="3">
-<div class="bb-group" style="border-top: 2px solid #6E6E6E">
-<button type="button" class="bb-btn bb-group-head" aria-expanded="{{ g.openAttr }}" onClick="{{ g.flip }}" style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 2ch; width: 100%; min-height: 44px; padding: 6px 0; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-align: left; cursor: pointer">
-<span style="font-weight: 700">{{ g.arrow }} {{ g.name }}</span><span style="color: #BDBDBD">{{ g.counts }}</span>
-</button>
-<sc-if value="{{ g.open }}" hint-placeholder-val="{{ true }}">
-<div style="display: flex; flex-direction: column; margin-left: 2ch">
+<sc-if value="{{ hasTabs }}" hint-placeholder-val="{{ true }}">
+<div role="tablist" aria-label="classes" style="display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px">
+<sc-for list="{{ inboxTabs }}" as="t" hint-placeholder-count="5">
+<button type="button" role="tab" class="bb-btn bb-tab" aria-selected="{{ t.onAttr }}" onClick="{{ t.pick }}" title="{{ t.full }}" style="display: inline-flex; align-items: center; gap: 1ch; min-height: 44px; padding: 0 1.5ch; background: {{ t.bg }}; color: {{ t.fg }}; border: 1px solid {{ t.line }}; font: inherit; font-weight: {{ t.weight }}; cursor: pointer"><span>{{ t.name }}</span><span style="color: {{ t.dim }}; font-weight: 400">{{ t.counts }}</span></button>
+</sc-for>
+</div>
+</sc-if>
+<sc-for list="{{ inboxGroups }}" as="g" hint-placeholder-count="2">
+<div class="bb-group">
+<div class="bb-group-head" style="display: flex; align-items: center; gap: 2ch; padding: 10px 0 4px; color: #BDBDBD"><span style="color: #FFFFFF; font-weight: 700">{{ g.name }}</span><span style="flex: 1; height: 0; border-top: 1px solid #3A3A3A"></span></div>
+<div style="display: flex; flex-direction: column">
 <sc-for list="{{ g.items }}" as="it" hint-placeholder-count="3">
 <div class="bb-item" data-id="{{ it.id }}" style="display: flex; flex-direction: column; gap: 10px; padding: 8px 0; border-top: 1px solid #2A2A2A">
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px">
-<span style="flex: 0 0 auto; padding: 0 1ch; border: 1px solid #FFFFFF; background: {{ it.badgeBg }}; color: {{ it.badgeFg }}; font-weight: 700">{{ it.badge }}</span>
 <div style="flex: 1 1 32ch; min-width: 0"><span style="font-weight: 700; overflow-wrap: anywhere">{{ it.title }}</span><br><span style="color: #A8A8A8">{{ it.sub }}</span></div>
-<sc-if value="{{ it.isNew }}" hint-placeholder-val="{{ true }}"><button type="button" class="bb-btn bb-review" onClick="{{ it.review }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">review</button></sc-if>
-<sc-if value="{{ it.isFetching }}" hint-placeholder-val="{{ false }}"><span aria-live="polite" style="color: #BDBDBD">getting it from classroom...</span></sc-if>
+<sc-if value="{{ it.isNew }}" hint-placeholder-val="{{ true }}"><button type="button" class="bb-btn bb-review" onClick="{{ it.review }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #6E6E6E; font: inherit">review</button><button type="button" class="bb-inv bb-quick" disabled="{{ it.cantQuick }}" onClick="{{ it.quick }}" title="gets it from classroom and runs it. you check the answers after." style="min-height: 44px; padding: 0 2ch; background: {{ it.quickBg }}; color: {{ it.quickFg }}; border: 2px solid #FFFFFF; font: inherit; font-weight: 700">run</button></sc-if>
+<sc-if value="{{ it.isFetching }}" hint-placeholder-val="{{ false }}"><span aria-live="polite" style="color: #BDBDBD">{{ it.fetchText }}</span></sc-if>
 <sc-if value="{{ it.isQueued }}" hint-placeholder-val="{{ false }}"><span style="color: #BDBDBD">waiting its turn</span><button type="button" class="bb-btn" onClick="{{ it.unqueue }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">cancel</button></sc-if>
 <sc-if value="{{ it.isRunning }}" hint-placeholder-val="{{ false }}"><span aria-live="polite" style="font-weight: 700">running... {{ it.elapsed }}</span></sc-if>
 <sc-if value="{{ it.isDone }}" hint-placeholder-val="{{ false }}"><span class="bb-item-done" style="color: #BDBDBD">{{ it.doneText }}</span><a href="{{ it.answersHref }}" target="_blank" class="bb-btn" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 2ch; border: 1px solid #FFFFFF; text-decoration: none">see answers</a><a href="{{ it.downloadHref }}" target="_blank" class="bb-inv" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 2ch; background: #FFFFFF; color: #000000; border: 2px solid #FFFFFF; font-weight: 700; text-decoration: none">download</a></sc-if>
@@ -161,7 +164,6 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 </div>
 </sc-for>
 </div>
-</sc-if>
 </div>
 </sc-for>
 </div>
@@ -553,11 +555,11 @@ packOf(id) {
   return this.packs[id] || null;
 }
 /* get one assignment's files and instructions from Classroom, so they can be checked before running */
-reviewItem(id) {
+reviewItem(id, thenRun) {
   const API = window.bbApi;
   const it = this.inboxData().items.find((x) => x.id === id);
   if (!it || !API) return;
-  this.setIst(id, { stage: 'fetching', err: '' });
+  this.setIst(id, { stage: 'fetching', err: '', auto: !!thenRun });
   this.askExt({ bbFetch: { url: it.url } }).then(async (res) => {
     if (!res || !res.ok) { this.setIst(id, { stage: 'new', err: "couldn't get it from classroom: " + ((res && res.error) || 'no reply') }); return; }
     const files = [], failed = (res.failed || []).slice();
@@ -577,7 +579,12 @@ reviewItem(id) {
     const pack = { title: title, text: said, context: res.context || [], files: files, failed: failed, links: (res.links || []).slice(0, 8) };
     this.packs = this.packs || {}; this.packs[id] = pack;
     await API.kvSet('bb-inbox:' + id, pack);
-    this.setIst(id, { stage: 'review', err: '', roles: files.map(() => false), text: null });
+    this.setIst(id, { stage: 'review', err: '', roles: files.map(() => false), text: null, auto: false });
+    // the run button on the row: if there is something to work from, run it now. you check the answers after.
+    if (thenRun) {
+      if (files.length || said.trim()) { const p = this.payloadForItem(id); this.setIst(id, { stage: 'queued', at: Date.now(), cost: p ? API.costOf(p) : 0 }); this.pump(); }
+      else this.setIst(id, { err: "badgerbox has nothing to work from on this one, so it didn't run. add a screenshot or what your teacher said." });
+    }
   });
 }
 /* add your own screenshot or file to an assignment in review (for link-only or no-file assignments) */
@@ -829,6 +836,9 @@ return {
       isNew: stage === 'new', isFetching: stage === 'fetching', isReview: stage === 'review', isQueued: stage === 'queued', isRunning: stage === 'running', isDone: stage === 'done', isFailed: stage === 'failed',
       hasErr: !!st.err, err: st.err || '',
       review: () => this.reviewItem(it.id),
+      quick: () => { if (agreed) this.reviewItem(it.id, true); },
+      cantQuick: !agreed, quickBg: '#000000', quickFg: agreed ? '#FFFFFF' : '#8F8F8F',
+      fetchText: st.auto ? 'getting it from classroom, then running...' : 'getting it from classroom...',
       again: () => this.setIst(it.id, { stage: 'review', err: '' }),
       unqueue: () => this.setIst(it.id, { stage: 'review' }),
       later: () => this.setIst(it.id, { stage: 'new' }),
@@ -866,20 +876,21 @@ return {
   shownItems.forEach((it) => { const k = it.cid || it.cls || '?'; if (!byCls[k]) { byCls[k] = { name: it.cls || 'other', items: [] }; order.push(k); } byCls[k].items.push(it); });
   const crOrder = crClasses.map((c) => c.cr);
   order.sort((a, b) => { const ma = byCls[a].items.filter((x) => x.status === 'missing').length, mb = byCls[b].items.filter((x) => x.status === 'missing').length; if ((ma > 0) !== (mb > 0)) return ma > 0 ? -1 : 1; const ia = crOrder.indexOf(a), ib2 = crOrder.indexOf(b); return (ia < 0 ? 999 : ia) - (ib2 < 0 ? 999 : ib2); });
-  return order.map((k) => {
-    const g = byCls[k];
+  let tab = ''; try { tab = localStorage.getItem('bb-inbox-tab') || ''; } catch (e) {}
+  if (order.indexOf(tab) < 0) tab = order[0] || '';
+  this._tabs = order.map((k) => {
+    const g = byCls[k], on = k === tab;
     const miss = g.items.filter((x) => x.status === 'missing').length, asg = g.items.length - miss;
-    const busy = g.items.some((x) => /fetching|review|queued|running|failed/.test((ist[x.id] || {}).stage || ''));
-    const open = fold[k] != null ? !!fold[k] : (miss > 0 || busy);
-    return {
-      name: g.name,
-      counts: [miss ? miss + ' missing' : '', asg ? asg + ' assigned' : ''].filter(Boolean).join(' \u00b7 '),
-      open: open, openAttr: open ? 'true' : 'false', arrow: open ? '\u25be' : '\u25b8',
-      flip: () => { const f = Object.assign({}, fold); f[k] = !open; try { localStorage.setItem('bb-inbox-fold', JSON.stringify(f)); } catch (e) {} this.forceUpdate(); },
-      items: g.items.map((it) => views[it.id])
-    };
+    const busy = g.items.some((x) => /fetching|queued|running/.test((ist[x.id] || {}).stage || ''));
+    return { name: String(g.name).split(' - ')[0], full: g.name, counts: (miss ? miss + ' missing' : asg + ' assigned') + (miss && asg ? ' \u00b7 ' + asg : '') + (busy ? ' \u00b7 running' : ''),
+      onAttr: on ? 'true' : 'false', bg: on ? '#FFFFFF' : '#000000', fg: on ? '#000000' : '#FFFFFF', dim: on ? '#3A3A3A' : '#A8A8A8', line: on ? '#FFFFFF' : '#6E6E6E', weight: on ? 700 : 400,
+      pick: () => { try { localStorage.setItem('bb-inbox-tab', k); } catch (e) {} this.forceUpdate(); } };
   });
+  if (!tab) return [];
+  const mine = byCls[tab].items, mi = mine.filter((x) => x.status === 'missing'), as = mine.filter((x) => x.status !== 'missing');
+  return [{ name: 'missing ' + mi.length, items: mi }, { name: 'assigned ' + as.length, items: as }].filter((g) => g.items.length).map((g) => ({ name: g.name, items: g.items.map((it) => views[it.id]) }));
   })(),
+  inboxTabs: this._tabs || [], hasTabs: (this._tabs || []).length > 1,
   openExt: () => this.setState({ panel: 'ext', menu: false }),
   openClasses: () => this.setState({ panel: 'classes', menu: false }),
   openSettings: () => this.setState({ panel: 'settings', menu: false }),
