@@ -254,48 +254,7 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 
 <main class="bb-pad" style="position: relative; flex: 1; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 32px 56px; padding: 32px 32px 48px">
 
-<pre role="img" aria-label="the badger" style="flex: 0 1 auto; margin: 23.1em 0; max-width: 100%; transform: scaleY(2.1); transform-origin: center; opacity: {{ badgerOpacity }}; font-family: Cousine, 'DejaVu Sans Mono', monospace; font-size: clamp(5px, 0.64vw, 9px); line-height: 1; font-weight: 700; color: {{ badgerColor }}; text-shadow: {{ badgerGlow }}">                                               -:::: :::--:: %%%%%*****
-                                     %%%%%*=-:::::::::--::.:=-==--:::==+*
-                                %%%%%@%*=-::::::.:..::. .... .. ...   .:-==
-                            %%%%%%%@%=-::::::::....    .              ...:::
-                          %@%%%@@%*=::::::::........                     ...
-                       @@%%@%@@#+:::::::::.......                         .
-                     @@@@@%%%#=::::::........   ... . ..                     .
-                  @@@@%@@%%*-.::-=-::...::..............::.....   :.          .
-                @@@@@@%%#+-..:::::........:.:::::::::-----::::.. ..      . .....:..
-              @@@@@%%#*+::..:.: =: . ::::::-==+===++***===-=:::::..:::::::::.....::
-        *%%%%%%%%%#**=:::.::::::. .: :::*%%#****+++**===+*========-:===-:::::......
-  %#**+====:-=*#%%*=:......::::--:::::*%**%#******+==============++======::::::....
- #*=:::--:::.:=+**%**+:.     ..::::-+***++==+=========-::::-============-::::::....
-=:::.   .   : :=======-:. ....:=+*+**=-==++---======--:::::::---=-::::::::::..::.
-  *-.      :  .-::-==-::.   :-======:::====----=====-:::::.:::::::::::::......::::.
-  *-..:::.    ..:::::::.  ..:----:::::::::--=--===----::::::::::::.:::........:::::
-   .            .::-:.    .::::::::::-::::::::::-=--::::-:::::::::::...:::..:::::::
-      .:..... . .......  ..:::::::::::::---:---::--:-::::::::::::::::::::::::::::::
-         ::.:...:.   ...... ....:::::.:::::::::::::::::::::::::::::.:::.:....::::::
-         *=..   =:.           ......:::::::::::::..........:.. ........    .:::::::
-         *=-    *=*:..         .....::::-:::.       ....         ...      ..  .::::
-          *      *  *-:.        .....:::::.                    ...              ...
-                       :.        :...::::..
-                       ::. .... .:.  ::..                                        ..
-                        :..::..:=:  .:::.
-                        =:=:...==:  .:::
-                        *+=:.:+=:. .::.
-                  *+=   #*-.=+-::  ::.
-                   ===  *++=+:::. ..    :..
-                    -::::-+:::...... .:::::...
-                     *+*+*#:     ....::::::...     .
-                     #*+*=:.        .:-:==::..        ..
-                                     :-==--:::...
-                                     ::+=--:::...     .
-                                      ::==-----:..
-                                      ---:==::::::..      .
-                                      ::==---:::..:....
-                                      ::----:::::::....
-                                       :---::::::..:....
-                                       ::::::::::......
-                                       :::--:::::.......
-                                       ..:::::::......</pre>
+<pre role="img" aria-label="{{ badgerLabel }}" data-mood="{{ badgerMood }}" style="flex: 0 1 auto; margin: 14.7em 0; max-width: 100%; transform: scaleY(1.7); transform-origin: center; opacity: {{ badgerOpacity }}; font-family: Cousine, 'DejaVu Sans Mono', monospace; font-size: clamp(5px, 0.64vw, 9px); line-height: 1; font-weight: 700; color: {{ badgerColor }}; text-shadow: {{ badgerGlow }}">{{ badgerArt }}</pre>
 
 <div class="bb-first" style="flex: 1 1 480px; max-width: 780px; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 24px 12px 0 0">
 
@@ -589,6 +548,24 @@ async addToItem(id, file) {
   const roles = (this.inboxState()[id] || {}).roles || [];
   this.setIst(id, { roles: roles.concat([false]) });
 }
+/* ---- the badger's moods. badgerArt(status) returns the logo with only the eye and a small accent beside the
+   head changed. status: 'idle' | 'working' | 'success' | 'error'. Every patch uses the same shading characters
+   as the art itself ( . : - = + * # % @ ); a backtick in a patch means "keep the badger's own character here". */
+badgerArt(status) {
+  const BASE = ["                                               -:::: :::--:: %%%%%*****", "                                     %%%%%*=-:::::::::--::.:=-==--:::==+*", "                                %%%%%@%*=-::::::.:..::. .... .. ...   .:-==", "                            %%%%%%%@%=-::::::::....    .              ...:::", "                          %@%%%@@%*=::::::::........                     ...", "                       @@%%@%@@#+:::::::::.......                         .", "                     @@@@@%%%#=::::::........   ... . ..                     .", "                  @@@@%@@%%*-.::-=-::...::..............::.....   :.          .", "                @@@@@@%%#+-..:::::........:.:::::::::-----::::.. ..      . .....:..", "              @@@@@%%#*+::..:.: =: . ::::::-==+===++***===-=:::::..:::::::::.....::", "        *%%%%%%%%%#**=:::.::::::. .: :::*%%#****+++**===+*========-:===-:::::......", "  %#**+====:-=*#%%*=:......::::--:::::*%**%#******+==============++======::::::....", " #*=:::--:::.:=+**%**+:.     ..::::-+***++==+=========-::::-============-::::::....", "=:::.   .   : :=======-:. ....:=+*+**=-==++---======--:::::::---=-::::::::::..::.", "  *-.      :  .-::-==-::.   :-======:::====----=====-:::::.:::::::::::::......::::.", "  *-..:::.    ..:::::::.  ..:----:::::::::--=--===----::::::::::::.:::........:::::", "   .            .::-:.    .::::::::::-::::::::::-=--::::-:::::::::::...:::..:::::::", "      .:..... . .......  ..:::::::::::::---:---::--:-::::::::::::::::::::::::::::::", "         ::.:...:.   ...... ....:::::.:::::::::::::::::::::::::::::.:::.:....::::::", "         *=..   =:.           ......:::::::::::::..........:.. ........    .:::::::", "         *=-    *=*:..         .....::::-:::.       ....         ...      ..  .::::", "          *      *  *-:.        .....:::::.                    ...              ...", "                       :.        :...::::..", "                       ::. .... .:.  ::..                                        ..", "                        :..::..:=:  .:::.", "                        =:=:...==:  .:::", "                        *+=:.:+=:. .::.", "                  *+=   #*-.=+-::  ::.", "                   ===  *++=+:::. ..    :..", "                    -::::-+:::...... .:::::...", "                     *+*+*#:     ....::::::...     .", "                     #*+*=:.        .:-:==::..        ..", "                                     :-==--:::...", "                                     ::+=--:::...     .", "                                      ::==-----:..", "                                      ---:==::::::..      .", "                                      ::==---:::..:....", "                                      ::----:::::::....", "                                       :---::::::..:....", "                                       ::::::::::......", "                                       :::--:::::.......", "                                       ..:::::::......"];
+  const MOODS = {
+    idle:    [[8, 29, ['`````````', '`:-=+=-:`', '``     ``']], [1, 1, ['.=+**#*+', '    .=+:', '   :+=. ', ' .=+:   ', '+*#**+=.']], [6, 9, [':-==-', '  -:.', '-==-:']], [9, 13, ['.-:']]],
+    working: [[8, 29, ['=*#%#*=:`', ':   @#  :', '`:-. .-:`']], [1, 1, ['  .:--==--:.  ', ' :=+*#%%#*+=: ', '  .:-====-:.  ']], [5, 7, ['.-.', '=#=', '.-.']], [7, 11, [':=:']], [9, 13, ['.']]],
+    success: [[8, 29, ['``+*#*+``', '`+*   *+`', '`=     =`']], [1, 3, ['    .    ', '    :    ', '   .=.   ', '.:-+@+-:.', '   .=.   ', '    :    ', '    .    ']], [7, 1, [' . ', ':#:', ' . ']], [5, 12, [' . ', '-*-', ' . ']], [9, 10, ['.+.']]],
+    error:   [[8, 29, ['.-=====-.', '=   .   =', '`-=. .=-`', '````:````', '````.````']], [1, 2, ['.=+**+=.', ':+.  -*+', '    .=+:', '   :+-  ', '   .:   ', '   =#=  ']], [1, 12, ['=#=', '=#=', '-+-', ' : ', '   ', '=#=']], [8, 3, ['.:.']], [9, 8, ['.']]]
+  };
+  const out = BASE.slice();
+  (MOODS[status] || MOODS.idle).forEach((p) => p[2].forEach((row, i) => {
+    const r = p[0] + i, c = p[1], line = (out[r] || '').padEnd(c + row.length);
+    out[r] = line.slice(0, c) + row.split('').map((ch, k) => ch === '`' ? line[c + k] : ch).join('') + line.slice(c + row.length);
+  }));
+  return out.join('\n');
+}
 classFor(it) {
   const list = Array.isArray(this.settings().classes) ? this.settings().classes : [];
   return list.find((c) => c.cr === it.cid) || list.find((c) => String(c.name || '').trim().toLowerCase() === String(it.cls || '').trim().toLowerCase()) || null;
@@ -735,6 +712,7 @@ const ERR = {
   mock: ['no model is connected.', false]
 };
 const err = s.err || {};
+const mood = (s.stage === 'running' || this.busyId) ? 'working' : s.stage === 'done' ? 'success' : s.stage === 'error' ? 'error' : 'idle';
 const errInfo = ERR[err.kind] || ERR.failed;
 const errText = err.kind === 'offline' ? 'the black window has to stay open. double-click start-badgerbox.bat, wait for it to open, then try again.'
   : err.kind === 'mock' ? 'badgerbox is running without an api key, so it can\'t do real work yet. you can still look at a sample run from the "see a sample run" link.'
@@ -771,6 +749,7 @@ const addTodo = () => { const t = String((this.state || {}).todoText || '').trim
 const when = (iso) => { try { const d = new Date(iso); return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase(); } catch (e) { return ''; } };
 return {
   marks: this.marks,
+  badgerMood: mood, badgerArt: this.badgerArt(mood), badgerLabel: 'the badger, ' + ({ idle: 'resting', working: 'working', success: 'happy', error: 'upset' })[mood],
   badgerColor: s.red ? '#C20A0A' : '#FFFFFF',
   badgerGlow: s.red ? '0 0 16px rgba(194,10,10,0.9)' : 'none',
   badgerOpacity: s.dim ? s.dim.toFixed(2) : '0.76',
