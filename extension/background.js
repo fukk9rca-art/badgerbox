@@ -105,22 +105,43 @@ async function syncTodo(au) {
 // One assignment: its instructions, attached files and video transcripts, the same things the popup gets.
 async function fetchOne(url) {
   if (!/^https:\/\/classroom\.google\.com\/(u\/\d+\/)?c\/[\w-]+\/(a|sa|mc|m)\/[\w-]+/.test(String(url || ''))) throw new Error('that is not a Classroom assignment');
-  const info = await inBackground(url, async (tabId) => {
-    let got = null;
-    for (let k = 0; k < 16; k++) {
+  // read the page until it stops changing (attachments show up a moment after the text does)
+  const read = async (tabId) => {
+    let got = null, last = '', same = 0;
+    for (let k = 0; k < 18; k++) {
       await wait(700);
-      got = await run(tabId, collect);
-      if (got && (got.links.length || got.videos.length > 0 || (got.other || []).length || (got.text || '').length > 30)) { await wait(800); got = await run(tabId, collect) || got; break; }
+      const r = await run(tabId, collect);
+      if (!r) continue;
+      got = r;
+      const has = r.links.length || r.videos.length || (r.other || []).length || (r.text || '').length > 30;
+      const sig = r.links.length + ':' + r.videos.length + ':' + (r.other || []).length + ':' + (r.text || '').length;
+      same = sig === last ? same + 1 : 0; last = sig;
+      if (has && same >= 2) break;
     }
     return got || { title: '', text: '', links: [], videos: [], other: [], au: null };
-  });
+  };
+  const empty = (r) => !r.links.length && !r.videos.length && !(r.other || []).length && !(r.text || '').trim();
+  let info = await inBackground(url, read);
+  // Classroom sometimes doesn't draw an assignment in a tab nobody is looking at. Then read it in a small
+  // window of its own (not focused), which closes itself when done.
+  if (empty(info)) {
+    const first = info.dbg || null;
+    let win = null;
+    try {
+      win = await chrome.windows.create({ url: url, focused: false, type: 'popup', width: 900, height: 700 });
+      const tabId = win.tabs && win.tabs[0] && win.tabs[0].id;
+      await whenLoaded(tabId).catch(() => {});
+      const again = await read(tabId);
+      if (again) { again.dbg = Object.assign({ first: first, window: true }, again.dbg || {}); info = again; }
+    } catch (err) {} finally { if (win) chrome.windows.remove(win.id).catch(() => {}); }
+  }
   const files = [], failed = [], context = [];
   await Promise.all((info.links || []).slice(0, 6).map((l) => grab(l, info.au).then((f) => files.push(f), (err) => failed.push({ name: l.label || 'attached file', note: err.message }))));
   await Promise.all((info.videos || []).slice(0, 4).map((v) => transcript(v.id).then((t) => context.push({
     name: 'video: ' + t.title,
     text: ('YouTube video "' + t.title + '"' + (t.channel ? ' by ' + t.channel : '') + ' (https://youtu.be/' + v.id + '). Transcript of what is said' + (t.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + t.text).slice(0, 30000)
   }), (err) => failed.push({ name: 'video: ' + (v.label || v.id), note: err.message }))));
-  return { title: String(info.title || '').replace(/\s*[-|]\s*Google Classroom\s*$/i, ''), text: info.text || '', files: files, failed: failed, context: context, links: (info.other || []).slice(0, 8) };
+  return { title: String(info.title || '').replace(/\s*[-|]\s*Google Classroom\s*$/i, ''), text: info.text || '', files: files, failed: failed, context: context, links: (info.other || []).slice(0, 8), dbg: info.dbg || null };
 }
 
 const homeOf = async () => (await chrome.storage.local.get({ home: 'http://localhost:3000' })).home;
