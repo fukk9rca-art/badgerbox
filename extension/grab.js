@@ -143,18 +143,33 @@ const urlsFor = (l, au) => {
   const doc = 'https://docs.google.com/document' + u + '/d/' + l.id + '/export?format=docx';
   const slides = 'https://docs.google.com/presentation' + u + '/d/' + l.id + '/export/pptx';
   const sheet = 'https://docs.google.com/spreadsheets' + u + '/d/' + l.id + '/export?format=pdf';
-  const file = 'https://drive.google.com/uc?export=download&id=' + l.id + (au ? '&authuser=' + au : '');
-  const list = l.kind === 'doc' ? [doc] : l.kind === 'slides' ? [slides, slides.replace('/export/pptx', '/export?format=pptx')] : l.kind === 'sheet' ? [sheet] : [file, doc, slides];
+  const list = l.kind === 'doc' ? [doc] : l.kind === 'slides' ? [slides, slides.replace('/export/pptx', '/export?format=pptx')] : l.kind === 'sheet' ? [sheet] : [];
   // if the numbered-account address fails, try again without the account number
   return au ? list.concat(urlsFor(l, null)) : list;
 };
+// a file uploaded to Drive (a PDF, a Word file, a picture). Drive's download address changed over the years and
+// it needs to know which of your Google accounts to use, so try the newer and older addresses, with your account
+// first and then the others.
+const driveUrls = (l, au) => {
+  const accts = [au, l.au, '', '0', '1', '2', '3'].filter((x, i, a) => x != null && a.indexOf(x) === i);
+  const out = [];
+  accts.forEach((a) => {
+    const q = a !== '' ? '&authuser=' + a : '';
+    out.push('https://drive.usercontent.google.com/download?id=' + l.id + '&export=download&confirm=t' + q);
+    out.push('https://drive.google.com/uc?export=download&confirm=t&id=' + l.id + q);
+  });
+  return out;
+};
 async function grab(l, pageAu) {
   let last = 'could not download it';
-  for (const url of urlsFor(l, l.au || pageAu)) {
+  // a Drive "file" link can also be a Google Doc or Slides opened through Drive, so those come after
+  const tries = l.kind === 'file' ? driveUrls(l, l.au || pageAu).concat(urlsFor(Object.assign({}, l, { kind: 'doc' }), l.au || pageAu), urlsFor(Object.assign({}, l, { kind: 'slides' }), l.au || pageAu)) : urlsFor(l, l.au || pageAu);
+  let firstErr = '';
+  for (const url of tries) {
     try {
       const r = await fetch(url, { credentials: 'include' });
       const type = String(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      if (!r.ok) { last = r.status === 403 || r.status === 401 ? 'no permission to download it' : 'could not download it (' + r.status + ')'; continue; }
+      if (!r.ok) { last = r.status === 403 || r.status === 401 ? 'no permission to download it' : 'could not download it (' + r.status + ')'; firstErr = firstErr || last; continue; }
       if (type === 'text/html') { last = 'Google asked to sign in, or the file is too big'; continue; }
       const ext = KINDS[type];
       if (!ext) { last = 'badgerbox can\'t read this kind of file'; continue; }
@@ -179,7 +194,7 @@ async function grab(l, pageAu) {
       return got;
     } catch (err) { last = 'could not reach Google'; }
   }
-  throw new Error(last);
+  throw new Error((firstErr || last) + '. open it in classroom, download it, then add it here with + add a screenshot or file');
 }
 
 // ---- YouTube transcripts
