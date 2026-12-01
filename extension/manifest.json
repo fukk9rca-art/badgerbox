@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "badgerbox",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "description": "One click on an assignment: takes a screenshot, downloads the attached files, reads the transcript of any YouTube video on it, and opens it all in badgerbox. On Classroom's To-do page it can sync your to-do list into badgerbox's inbox.",
   "action": {
     "default_title": "send this assignment to badgerbox",

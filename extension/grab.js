@@ -36,7 +36,9 @@ function collect() {
     return r.width >= 1 && r.height >= 1 && r.right > 0 && r.left < vw && r.bottom > -vh * 3 && r.top < vh * 6;
   };
   const allA = document.querySelectorAll('a[href]');
-  out.dbg = { a: allA.length, shown: Array.prototype.filter.call(allA, shown).length, vis: document.visibilityState, w: window.innerWidth, h: window.innerHeight, flat: flat, chars: (document.body && document.body.innerText || '').length };
+  const att = [];
+  document.querySelectorAll('a[href],[role="link"],[aria-label*="ttachment"]').forEach((el) => { if (att.length < 8 && shown(el) && !el.closest('nav,header,[role="navigation"]')) { let h = ''; try { h = new URL(el.href || location.href).hostname.replace(/^www\./, '') + (el.href ? new URL(el.href).pathname.split('/').slice(0, 3).join('/') : ''); } catch (e) {} const l = String(el.getAttribute('aria-label') || el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (l || h) att.push(h + ' | ' + l); } });
+  out.dbg = { att: att, a: allA.length, shown: Array.prototype.filter.call(allA, shown).length, vis: document.visibilityState, w: window.innerWidth, h: window.innerHeight, flat: flat, chars: (document.body && document.body.innerText || '').length };
   const onClassroom = /(^|\.)classroom\.google\.com$/.test(location.hostname);
   const onAssignment = /\/c\/[^/]+\/(a|m|sa|mc)\/[^/]+/.test(location.pathname);
   // YouTube videos: the page itself, links, and embedded players
@@ -68,6 +70,21 @@ function collect() {
       const label = String(a.getAttribute('aria-label') || a.title || a.innerText || '').replace(/^Attachment:\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 100);
       out.other.push({ url: href.slice(0, 500), host: host.slice(0, 80), label: label });
     });
+    // add-on attachments (Edpuzzle, Pear Deck, Nearpod...) aren't plain links to the site: Classroom shows
+    // them as a card under the instructions that opens inside Classroom. Catch them by their label or by
+    // a Classroom add-on address.
+    const SITES = /\b(edpuzzle|wordwall|gimkit|wayground|quizizz|kahoot|blooket|quizlet|ixl|deltamath|desmos|khan ?academy|nearpod|pear ?deck|padlet|flip|canva|newsela|commonlit|brainpop|formative|seesaw|book ?creator)\b/i;
+    document.querySelectorAll('a[href],[role="link"],[role="button"],[data-attachment-id],[data-addon-id]').forEach((el) => {
+      if (!shown(el) || out.other.length >= 8) return;
+      const label = String(el.getAttribute('aria-label') || el.title || el.innerText || '').replace(/^Attachment:\s*/i, '').replace(/\s+/g, ' ').trim();
+      const href = el.href || el.getAttribute('data-url') || el.getAttribute('data-href') || '';
+      const addon = /\/addon|\/addons|addOn|add-on/i.test(href) || el.hasAttribute('data-addon-id');
+      const site = SITES.exec(label + ' ' + href);
+      if (!addon && !(site && /attachment/i.test(String(el.getAttribute('aria-label') || '') + ' ' + (el.closest('[aria-label*="ttachment"]') ? 'attachment' : '')))) return;
+      if (!label || label.length < 2 || out.other.some((o) => o.label === label.slice(0, 100))) return;
+      const host = site ? site[1].toLowerCase().replace(/\s+/g, '') + '.com' : 'classroom add-on';
+      out.other.push({ url: (href && /^https?:/.test(href) ? href : location.href).slice(0, 500), host: host, label: label.slice(0, 100), addon: true });
+    });
   }
 
   const picked = String(window.getSelection ? window.getSelection() : '').trim();
@@ -92,7 +109,19 @@ function collect() {
     lastBlock = block;
   }
   const stop = lines.findIndex((l) => /^(class comments|\d+ class comments?|your work|private comments|add class comment|add a class comment|add or create|mark as done|turn in|hand in|student work|instructions$)/i.test(l) && !/^instructions$/i.test(l));
-  out.text = (stop === -1 ? lines : lines.slice(0, stop)).filter((l) => !/^(instructions|student work|more options|edit|assigned|missing|turned in)$/i.test(l)).join('\n').slice(0, 4000);
+  // the header Classroom puts above the instructions (teacher, posted date, points, due date) is not instructions
+  const MON = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+\\d{1,2}';
+  const isDate = (l) => new RegExp('^(posted |edited |due |)(' + MON + '|today|yesterday|tomorrow|\\d{1,2}:\\d{2})', 'i').test(l);
+  const isMeta = (l) => isDate(l) || /^\d+\s*points?$/i.test(l) || /^(no due date|ungraded|\d+\/\d+)$/i.test(l) || /^due\b/i.test(l);
+  let body = (stop === -1 ? lines : lines.slice(0, stop)).filter((l) => !/^(instructions|student work|more options|edit|assigned|missing|turned in)$/i.test(l));
+  const firstMeta = body.findIndex(isMeta);
+  if (firstMeta >= 0 && firstMeta <= 3) {
+    // the teacher's name and the title sit just above the first date line
+    let end = firstMeta; while (end < body.length && isMeta(body[end])) end++;
+    body = body.slice(end);
+  }
+  out.meta = lines.filter(isMeta).slice(0, 4);
+  out.text = body.join('\n').slice(0, 4000);
   return out;
 }
 
