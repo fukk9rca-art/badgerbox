@@ -374,6 +374,17 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
 class Component extends DCLogic {
 componentDidMount() {
+  /* the badger's mood loop: calm, about 2 frames a second. It writes straight into the badger so the rest of
+     the page isn't redrawn. Off when the system asks for reduced motion. */
+  this.moodStill = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!this.moodStill) this.moodTick = setInterval(() => {
+    this.moodFrame = (this.moodFrame || 0) + 1;
+    const pre = document.querySelector('pre[data-mood]');
+    if (pre) pre.textContent = this.badgerArt(this._mood || 'idle', this.moodFrame);
+  }, 520);
+  // after an inbox run he stays happy or upset until you do something
+  this.calm = () => { if (this.inboxMood) { this.inboxMood = ''; this.forceUpdate(); } };
+  window.addEventListener('pointerdown', this.calm); window.addEventListener('keydown', this.calm);
   this.fileData = {};
   this.nextId = 1;
   try { this.setState({ agreed: localStorage.getItem('bb-agree') === '1' }); } catch (err) {}
@@ -407,7 +418,7 @@ componentDidMount() {
   setTimeout(() => this.pump(), 500);
   if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) this.startFlicker();
 }
-componentWillUnmount() { clearInterval(this.inboxTick); clearTimeout(this.fT); clearTimeout(this.rT); clearInterval(this.tick); if (this.onExt) window.removeEventListener('message', this.onExt); }
+componentWillUnmount() { clearInterval(this.moodTick); window.removeEventListener('pointerdown', this.calm); window.removeEventListener('keydown', this.calm); clearInterval(this.inboxTick); clearTimeout(this.fT); clearTimeout(this.rT); clearInterval(this.tick); if (this.onExt) window.removeEventListener('message', this.onExt); }
 startFlicker() {
   const R = Math.random;
   const calm = () => { const st = this.state || {}; return !!st.focused || st.stage === 'running'; };
@@ -560,18 +571,35 @@ async addToItem(id, file) {
   this.setIst(id, { roles: roles.concat([false]) });
 }
 /* ---- the badger's moods. badgerArt(status) returns the logo with only the eye and a small accent beside the
-   head changed. status: 'idle' | 'working' | 'success' | 'error'. Every patch uses the same shading characters
+   head changed. status: 'idle' | 'working' | 'success' | 'error'. frame: which step of that mood's loop (leave out for a still). Every patch uses the same shading characters
    as the art itself ( . : - = + * # % @ ); a backtick in a patch means "keep the badger's own character here". */
-badgerArt(status) {
+badgerArt(status, frame) {
   const BASE = ["                                               -:::: :::--:: %%%%%*****", "                                     %%%%%*=-:::::::::--::.:=-==--:::==+*", "                                %%%%%@%*=-::::::.:..::. .... .. ...   .:-==", "                            %%%%%%%@%=-::::::::....    .              ...:::", "                          %@%%%@@%*=::::::::........                     ...", "                       @@%%@%@@#+:::::::::.......                         .", "                     @@@@@%%%#=::::::........   ... . ..                     .", "                  @@@@%@@%%*-.::-=-::...::..............::.....   :.          .", "                @@@@@@%%#+-..:::::........:.:::::::::-----::::.. ..      . .....:..", "              @@@@@%%#*+::..:.: =: . ::::::-==+===++***===-=:::::..:::::::::.....::", "        *%%%%%%%%%#**=:::.::::::. .: :::*%%#****+++**===+*========-:===-:::::......", "  %#**+====:-=*#%%*=:......::::--:::::*%**%#******+==============++======::::::....", " #*=:::--:::.:=+**%**+:.     ..::::-+***++==+=========-::::-============-::::::....", "=:::.   .   : :=======-:. ....:=+*+**=-==++---======--:::::::---=-::::::::::..::.", "  *-.      :  .-::-==-::.   :-======:::====----=====-:::::.:::::::::::::......::::.", "  *-..:::.    ..:::::::.  ..:----:::::::::--=--===----::::::::::::.:::........:::::", "   .            .::-:.    .::::::::::-::::::::::-=--::::-:::::::::::...:::..:::::::", "      .:..... . .......  ..:::::::::::::---:---::--:-::::::::::::::::::::::::::::::", "         ::.:...:.   ...... ....:::::.:::::::::::::::::::::::::::::.:::.:....::::::", "         *=..   =:.           ......:::::::::::::..........:.. ........    .:::::::", "         *=-    *=*:..         .....::::-:::.       ....         ...      ..  .::::", "          *      *  *-:.        .....:::::.                    ...              ...", "                       :.        :...::::..", "                       ::. .... .:.  ::..                                        ..", "                        :..::..:=:  .:::.", "                        =:=:...==:  .:::", "                        *+=:.:+=:. .::.", "                  *+=   #*-.=+-::  ::.", "                   ===  *++=+:::. ..    :..", "                    -::::-+:::...... .:::::...", "                     *+*+*#:     ....::::::...     .", "                     #*+*=:.        .:-:==::..        ..", "                                     :-==--:::...", "                                     ::+=--:::...     .", "                                      ::==-----:..", "                                      ---:==::::::..      .", "                                      ::==---:::..:....", "                                      ::----:::::::....", "                                       :---::::::..:....", "                                       ::::::::::......", "                                       :::--:::::.......", "                                       ..:::::::......"];
+  // each mood is a short loop of frames; a frame is a list of [row, col, lines] patches. STILL is the frame
+  // shown when motion is off (reduced motion).
+  const E = [8, 29];
+  const eye = (rows) => [E[0], E[1], rows];
+  const Zbig = [1, 1, ['.=+**#*+', '    .=+:', '   :+=. ', ' .=+:   ', '+*#**+=.']], Zmid = [6, 9, [':-==-', '  -:.', '-==-:']], Zsm = [9, 13, ['.-:']];
+  const lidA = eye(['`````````', '`:-=+=-:`', '``     ``']), lidB = eye(['`````````', '`.:-=-:.`', '``     ``']);
+  const cloud = (core) => [1, 1, ['  .:--==--:.  ', ' :=+*' + core + '*+=: ', '  .:-====-:.  ']];
+  const puffL = [5, 7, ['.-.', '=#=', '.-.']], puffM = [7, 11, [':=:']], puffS = [9, 13, ['.']];
+  const look = (mid) => eye(['=*#%#*=:`', mid, '`:-. .-:`']);
+  const star = (n) => [1, 3, [['         ', '         ', '         ', '   .+.   ', '         ', '         ', '         '], ['         ', '         ', '    .    ', '  .-*-.  ', '    .    ', '         ', '         '], ['         ', '    .    ', '   .=.   ', ' :-+#+-: ', '   .=.   ', '    .    ', '         '], ['    .    ', '    :    ', '   .=.   ', '.:-+@+-:.', '   .=.   ', '    :    ', '    .    ']][n]];
+  const g1 = [7, 1, [' . ', ':#:', ' . ']], g2 = [5, 12, [' . ', '-*-', ' . ']], g3 = [9, 10, ['.+.']];
+  const grinA = eye(['``+*#*+``', '`+*   *+`', '`=     =`']), grinB = eye(['``=+*+=``', '`=+   +=`', '`-     -`']);
+  const q = (dx) => [1, 2 + dx, ['.=+**+=.', ':+.  -*+', '    .=+:', '   :+-  ', '   .:   ', '   =#=  ']], bang = (dx) => [1, 12 + dx, ['=#=', '=#=', '-+-', ' : ', '   ', '=#=']];
+  const shock = (mid) => eye(['.-=====-.', mid, '`-=. .=-`']);
+  const tear = (n) => [[11, 33, [':']], [12, 33, [':']], [13, 33, ['.']]][n];
   const MOODS = {
-    idle:    [[8, 29, ['`````````', '`:-=+=-:`', '``     ``']], [1, 1, ['.=+**#*+', '    .=+:', '   :+=. ', ' .=+:   ', '+*#**+=.']], [6, 9, [':-==-', '  -:.', '-==-:']], [9, 13, ['.-:']]],
-    working: [[8, 29, ['=*#%#*=:`', ':   @#  :', '`:-. .-:`']], [1, 1, ['  .:--==--:.  ', ' :=+*#%%#*+=: ', '  .:-====-:.  ']], [5, 7, ['.-.', '=#=', '.-.']], [7, 11, [':=:']], [9, 13, ['.']]],
-    success: [[8, 29, ['``+*#*+``', '`+*   *+`', '`=     =`']], [1, 3, ['    .    ', '    :    ', '   .=.   ', '.:-+@+-:.', '   .=.   ', '    :    ', '    .    ']], [7, 1, [' . ', ':#:', ' . ']], [5, 12, [' . ', '-*-', ' . ']], [9, 10, ['.+.']]],
-    error:   [[8, 29, ['.-=====-.', '=   .   =', '`-=. .=-`', '````:````', '````.````']], [1, 2, ['.=+**+=.', ':+.  -*+', '    .=+:', '   :+-  ', '   .:   ', '   =#=  ']], [1, 12, ['=#=', '=#=', '-+-', ' : ', '   ', '=#=']], [8, 3, ['.:.']], [9, 8, ['.']]]
+    idle:    { still: 2, frames: [[lidA, Zsm], [lidA, Zsm, Zmid], [lidB, Zsm, Zmid, Zbig], [lidB, Zmid, Zbig], [lidA, Zbig], [lidA]] },
+    working: { still: 3, frames: [[look(':   @#  :'), puffS], [look(':  @#   :'), puffS, puffM], [look(':   @#  :'), puffS, puffM, puffL], [look(':    @# :'), puffM, puffL, cloud('#%%#')], [look(':   @#  :'), puffL, cloud('%@@%')], [look(':  @#   :'), cloud('#%%#')]] },
+    success: { still: 3, frames: [[grinA, star(0), g1], [grinB, star(1), g2], [grinA, star(2), g1, g3], [grinB, star(3), g2, g3], [grinA, star(2), g1], [grinB, star(1), g3]] },
+    error:   { still: 1, frames: [[shock('=   .   ='), q(0), bang(0)], [shock('=  .    ='), q(0), bang(0), tear(0)], [shock('=   .   ='), q(1), bang(1), tear(1)], [shock('=    .  ='), q(1), bang(1), tear(2)], [shock('=   .   ='), q(0), bang(0)], [shock('=   .   ='), q(-1), bang(-1)]] }
   };
+  const M = MOODS[status] || MOODS.idle;
+  const patches = M.frames[frame == null ? M.still : ((frame % M.frames.length) + M.frames.length) % M.frames.length];
   const out = BASE.slice();
-  (MOODS[status] || MOODS.idle).forEach((p) => p[2].forEach((row, i) => {
+  patches.forEach((p) => p[2].forEach((row, i) => {
     const r = p[0] + i, c = p[1], line = (out[r] || '').padEnd(c + row.length);
     out[r] = line.slice(0, c) + row.split('').map((ch, k) => ch === '`' ? line[c + k] : ch).join('') + line.slice(c + row.length);
   }));
@@ -618,6 +646,7 @@ pump() {
   clearInterval(this.inboxTick); this.inboxTick = setInterval(() => this.forceUpdate(), 1000);
   API.solve(p).then((res) => {
     this.busyId = null;
+    this.inboxMood = (res && res.source === 'model') ? 'success' : 'error';
     clearInterval(this.inboxTick);
     this.loadRuns();
     if (res && res.source === 'model') {
@@ -723,7 +752,8 @@ const ERR = {
   mock: ['no model is connected.', false]
 };
 const err = s.err || {};
-const mood = (s.stage === 'running' || this.busyId) ? 'working' : s.stage === 'done' ? 'success' : s.stage === 'error' ? 'error' : 'idle';
+const mood = (s.stage === 'running' || this.busyId) ? 'working' : s.stage === 'done' ? 'success' : s.stage === 'error' ? 'error' : (this.inboxMood || 'idle');
+if (mood !== this._mood) { this._mood = mood; this.moodFrame = 0; }
 const errInfo = ERR[err.kind] || ERR.failed;
 const errText = err.kind === 'offline' ? 'the black window has to stay open. double-click start-badgerbox.bat, wait for it to open, then try again.'
   : err.kind === 'mock' ? 'badgerbox is running without an api key, so it can\'t do real work yet. you can still look at a sample run from the "see a sample run" link.'
@@ -760,7 +790,7 @@ const addTodo = () => { const t = String((this.state || {}).todoText || '').trim
 const when = (iso) => { try { const d = new Date(iso); return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase(); } catch (e) { return ''; } };
 return {
   marks: this.marks,
-  badgerMood: mood, badgerArt: this.badgerArt(mood), badgerLabel: 'the badger, ' + ({ idle: 'resting', working: 'working', success: 'happy', error: 'upset' })[mood],
+  badgerMood: mood, badgerArt: this.badgerArt(mood, this.moodStill ? null : (this.moodFrame || 0)), badgerLabel: 'the badger, ' + ({ idle: 'resting', working: 'working', success: 'happy', error: 'upset' })[mood],
   badgerColor: s.red ? '#C20A0A' : '#FFFFFF',
   badgerGlow: s.red ? '0 0 16px rgba(194,10,10,0.9)' : 'none',
   badgerOpacity: s.dim ? s.dim.toFixed(2) : '0.76',
