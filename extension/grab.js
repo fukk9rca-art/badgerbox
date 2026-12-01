@@ -24,13 +24,19 @@ function collect() {
   };
   // a tab opened in the background can report a zero-size window; then don't judge by position
   const vw = window.innerWidth || 100000, vh = window.innerHeight || 100000;
+  // a tab that has never been looked at may not have been laid out at all: every box is then 0 by 0, so
+  // sizes and positions say nothing. In that case go by hidden marks only.
+  const flat = !window.innerWidth || !window.innerHeight || !document.documentElement.clientWidth || (document.body && document.body.getBoundingClientRect().width < 1);
   // Classroom keeps old screens (the stream, other assignments) in the page: only count what is really showing
   const shown = (el) => {
     if (!el || el.closest('[aria-hidden="true"]')) return false;
     if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+    if (flat) return true;
     const r = el.getBoundingClientRect();
     return r.width >= 1 && r.height >= 1 && r.right > 0 && r.left < vw && r.bottom > -vh * 3 && r.top < vh * 6;
   };
+  const allA = document.querySelectorAll('a[href]');
+  out.dbg = { a: allA.length, shown: Array.prototype.filter.call(allA, shown).length, vis: document.visibilityState, w: window.innerWidth, h: window.innerHeight, flat: flat, chars: (document.body && document.body.innerText || '').length };
   const onClassroom = /(^|\.)classroom\.google\.com$/.test(location.hostname);
   const onAssignment = /\/c\/[^/]+\/(a|m|sa|mc)\/[^/]+/.test(location.pathname);
   // YouTube videos: the page itself, links, and embedded players
