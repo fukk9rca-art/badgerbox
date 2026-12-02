@@ -266,7 +266,7 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 
 <main class="bb-pad" style="position: relative; flex: 1; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-evenly; gap: 32px 56px; padding: 32px 32px 48px">
 
-<pre role="img" aria-label="{{ badgerLabel }}" data-mood="{{ badgerMood }}" style="flex: 0 1 auto; margin: 18.9em 0; max-width: 100%; transform: scaleY(1.9); transform-origin: center; opacity: {{ badgerOpacity }}; font-family: Cousine, 'DejaVu Sans Mono', monospace; font-size: clamp(5px, 0.76vw, 11px); line-height: 1; font-weight: 700; color: {{ badgerColor }}; text-shadow: {{ badgerGlow }}">{{ badgerArt }}</pre>
+<pre role="img" aria-label="{{ badgerLabel }}" data-mood="{{ badgerMood }}" style="flex: 0 1 auto; margin: 18.9em 0; max-width: 100%; transform: scaleY(1.9); transition: translate 0.26s cubic-bezier(.3,1.6,.5,1); transform-origin: center; opacity: {{ badgerOpacity }}; font-family: Cousine, 'DejaVu Sans Mono', monospace; font-size: clamp(5px, 0.76vw, 11px); line-height: 1; font-weight: 700; color: {{ badgerColor }}; text-shadow: {{ badgerGlow }}">{{ badgerArt }}</pre>
 
 <div class="bb-first" style="flex: 1 1 480px; max-width: 780px; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 24px 12px 0 0">
 
@@ -381,7 +381,7 @@ componentDidMount() {
   if (!this.moodStill) this.moodTick = setInterval(() => {
     this.moodFrame = (this.moodFrame || 0) + 1;
     const pre = document.querySelector('pre[data-mood]');
-    if (pre) pre.textContent = this.badgerArt(this._mood || 'idle', this.moodFrame);
+    if (pre) { pre.textContent = this.badgerArt(this._mood || 'idle', this.moodFrame); pre.style.translate = (this.bounce[0] || 0) + 'em ' + (this.bounce[1] || 0) + 'em'; }
   }, 520);
   // after an inbox run he stays happy or upset until you do something
   this.calm = () => { if (this.inboxMood) { this.inboxMood = ''; this.forceUpdate(); } };
@@ -597,8 +597,21 @@ badgerArt(status, frame) {
     success: { still: 3, frames: [[grinA, star(0), g1], [grinB, star(1), g2], [grinA, star(2), g1, g3], [grinB, star(3), g2, g3], [grinA, star(2), g1], [grinB, star(1), g3]] },
     error:   { still: 1, frames: [[shock('=   .   ='), q(0), bang(0)], [shock('=  .    ='), q(0), bang(0), tear(0)], [shock('=   .   ='), q(1), bang(1), tear(1)], [shock('=    .  ='), q(1), bang(1), tear(2)], [shock('=   .   ='), q(0), bang(0)], [shock('=   .   ='), q(-1), bang(-1)]] }
   };
+  // mouth at the tip of the snout, three phases. 'half' is the art as drawn.
+  const MOUTH = {
+    shut: [13, 0, ['=:::.:-==-:: ', '  *-.:-==-::  ']],
+    half: null,
+    open: [13, 0, ['=:::.        :', '  *.         ', '  *-.      ...', '   *-..:::.   ']],
+    wide: [12, 0, [' #*=:::--:::.:', '=:::.         ', '  *.          ', '  *.          ', '  *-..:::.    ']]
+  };
+  const MOUTHS = { idle: ['shut', 'shut', 'half', 'open', 'half', 'shut'], working: ['shut', 'half', 'shut', 'half', 'shut', 'half'], success: ['open', 'wide', 'open', 'wide', 'half', 'wide'], error: ['half', 'open', 'open', 'half', 'open', 'half'] };
+  // how far he hops, in em of the badger's type, per frame: [x, y]
+  const BOUNCE = { idle: [[0, 0], [0, 0], [0, -0.4], [0, -0.6], [0, -0.4], [0, 0]], working: [[0, 0], [0, -0.5], [0, 0], [0, -0.5], [0, 0], [0, -0.5]], success: [[0, 0], [0, -3], [0, -4.5], [0, -3], [0, 0], [0, -1.5]], error: [[0, 0], [-1, 0], [1, 0], [-1, 0], [1, 0], [0, 0]] };
   const M = MOODS[status] || MOODS.idle;
-  const patches = M.frames[frame == null ? M.still : ((frame % M.frames.length) + M.frames.length) % M.frames.length];
+  const fi = frame == null ? M.still : ((frame % M.frames.length) + M.frames.length) % M.frames.length;
+  const mouth = MOUTH[(MOUTHS[status] || MOUTHS.idle)[fi]];
+  const patches = (mouth ? [mouth] : []).concat(M.frames[fi]);
+  this.bounce = frame == null ? [0, 0] : (BOUNCE[status] || BOUNCE.idle)[fi];
   const out = BASE.slice();
   patches.forEach((p) => p[2].forEach((row, i) => {
     const r = p[0] + i, c = p[1], line = (out[r] || '').padEnd(c + row.length);
