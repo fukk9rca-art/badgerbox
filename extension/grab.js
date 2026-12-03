@@ -157,6 +157,7 @@ const driveUrls = (l, au) => {
     const q = a !== '' ? '&authuser=' + a : '';
     out.push('https://drive.usercontent.google.com/download?id=' + l.id + '&export=download&confirm=t' + q);
     out.push('https://drive.google.com/uc?export=download&confirm=t&id=' + l.id + q);
+    if (a !== '') out.push('https://drive.google.com/u/' + a + '/uc?id=' + l.id + '&export=download&confirm=t');
   });
   return out;
 };
@@ -165,10 +166,12 @@ async function grab(l, pageAu) {
   // a Drive "file" link can also be a Google Doc or Slides opened through Drive, so those come after
   const tries = l.kind === 'file' ? driveUrls(l, l.au || pageAu).concat(urlsFor(Object.assign({}, l, { kind: 'doc' }), l.au || pageAu), urlsFor(Object.assign({}, l, { kind: 'slides' }), l.au || pageAu)) : urlsFor(l, l.au || pageAu);
   let firstErr = '';
+  const seen = [];   // what each address answered, for the note when nothing works
   for (const url of tries) {
     try {
       const r = await fetch(url, { credentials: 'include' });
       const type = String(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (seen.length < 8) { let h = ''; try { const u = new URL(url), fin = new URL(r.url || url); h = u.hostname.split('.')[0] + ((/authuser=(\d)/.exec(url) || /\/u\/(\d)\//.exec(url) || [])[1] || '') + (fin.hostname !== u.hostname ? '>' + fin.hostname.split('.')[0] : ''); } catch (err) {} seen.push(h + ' ' + r.status + ' ' + (type.split('/')[1] || type || '?')); }
       if (!r.ok) { last = r.status === 403 || r.status === 401 ? 'no permission to download it' : 'could not download it (' + r.status + ')'; firstErr = firstErr || last; continue; }
       if (type === 'text/html') { last = 'Google asked to sign in, or the file is too big'; continue; }
       const ext = KINDS[type];
@@ -194,7 +197,7 @@ async function grab(l, pageAu) {
       return got;
     } catch (err) { last = 'could not reach Google'; }
   }
-  throw new Error((firstErr || last) + '. open it in classroom, download it, then add it here with + add a screenshot or file');
+  throw new Error((firstErr || last) + '. open it in classroom, download it, then add it here with + add a screenshot or file. [' + seen.join(', ') + ']');
 }
 
 // ---- YouTube transcripts
