@@ -255,7 +255,7 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 
 <main class="bb-pad" style="position: relative; flex: 1; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-evenly; gap: 32px 56px; padding: 32px 32px 48px">
 
-<pre role="img" aria-label="{{ badgerLabel }}" data-mood="{{ badgerMood }}" style="flex: 0 1 auto; margin: 18.9em 0; max-width: 100%; transform: scaleY(1.9); transition: translate 0.26s cubic-bezier(.3,1.6,.5,1); transform-origin: center; opacity: {{ badgerOpacity }}; font-family: Cousine, 'DejaVu Sans Mono', monospace; font-size: clamp(5px, 0.76vw, 11px); line-height: 1; font-weight: 700; color: {{ badgerColor }}; text-shadow: {{ badgerGlow }}">{{ badgerArt }}</pre>
+<pre role="img" aria-label="{{ badgerLabel }}" data-mood="{{ badgerMood }}" style="flex: 0 1 auto; margin: 18.9em 0; max-width: 100%; transform: scaleY(1.9); transition: translate 0.1s ease-out; transform-origin: center; opacity: {{ badgerOpacity }}; font-family: Cousine, 'DejaVu Sans Mono', monospace; font-size: clamp(5px, 0.76vw, 11px); line-height: 1; font-weight: 700; color: {{ badgerColor }}; text-shadow: {{ badgerGlow }}">{{ badgerArt }}</pre>
 
 <div class="bb-first" style="flex: 1 1 480px; max-width: 780px; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 24px 12px 0 0">
 
@@ -368,10 +368,15 @@ componentDidMount() {
      the page isn't redrawn. Off when the system asks for reduced motion. */
   this.moodStill = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (!this.moodStill) this.moodTick = setInterval(() => {
+    // working runs every beat (it's worked out live); the calmer moods step every fourth beat
+    this.moodBeat = (this.moodBeat || 0) + 1;
+    const mood = this._mood || 'idle', live = mood === 'working';
+    if (!live && this.moodBeat % 4) return;
     this.moodFrame = (this.moodFrame || 0) + 1;
+    this._art = this.badgerArt(mood, this.moodFrame, live ? this.workStep() : null); this._artMood = mood;
     const pre = document.querySelector('pre[data-mood]');
-    if (pre) { pre.textContent = this.badgerArt(this._mood || 'idle', this.moodFrame); pre.style.translate = (this.bounce[0] || 0) + 'em ' + (this.bounce[1] || 0) + 'em'; }
-  }, 520);
+    if (pre) { pre.textContent = this._art; pre.style.translate = (this.bounce[0] || 0) + 'em ' + (this.bounce[1] || 0) + 'em'; }
+  }, 130);
   // after an inbox run he stays happy or upset until you do something
   this.calm = () => { if (this.inboxMood) { this.inboxMood = ''; this.forceUpdate(); } };
   window.addEventListener('pointerdown', this.calm); window.addEventListener('keydown', this.calm);
@@ -563,7 +568,77 @@ async addToItem(id, file) {
 /* ---- the badger's moods. badgerArt(status) returns the logo with only the eye and a small accent beside the
    head changed. status: 'idle' | 'working' | 'success' | 'error'. frame: which step of that mood's loop (leave out for a still). Every patch uses the same shading characters
    as the art itself ( . : - = + * # % @ ); a backtick in a patch means "keep the badger's own character here". */
-badgerArt(status, frame) {
+/* ---- working: he eats your homework. This is worked out step by step, not a fixed loop, so no two bites are
+   the same: big wavy sheets ride in like a flying carpet, he opens up as one gets close, bites when it's in his
+   mouth, and the torn-off part bursts into scraps. Between sheets he chews with small, uneven movements. */
+workStep() {
+  const R = Math.random;
+  const w = this.work || (this.work = { t: 0, papers: [], parts: [], lift: 4, target: 4, hold: 0, blink: 0, squint: 0, nextIn: 0, seq: [], kick: 0 });
+  w.t++;
+  // a new sheet floats in once the last one is on its way
+  if (w.papers.length < 2 && !w.papers.some((p) => p.x < 4) && --w.nextIn <= 0) {
+    w.papers.push({ x: -30, w: 22 + (R() * 8 | 0), h: 5 + (R() < 0.5 ? 1 : 0), ph: R() * 6, cut: 0 });
+    w.nextIn = 10 + (R() * 24 | 0);
+  }
+  const lead = (p) => p.x + p.w - 1 - p.cut;
+  w.papers.forEach((p) => { if (lead(p) < 24) p.x++; });
+  const front = w.papers.slice().sort((a, b) => lead(b) - lead(a))[0];
+  const was = w.lift;
+  let bit = false;
+  if (w.seq.length) w.lift = w.seq.shift();                       // mid-chomp: wind up, then slam
+  else if (w.hold > 0) w.hold--;
+  else if (front && lead(front) >= 20 && w.lift < 4) w.seq = R() < 0.5 ? [-2, -2, 4] : [-1, -2, -2, 4];   // it's deep in his mouth: rear back and bite
+  else if (front && lead(front) >= 9) w.target = 0;               // one's coming: open up
+  else if (w.lift === w.target) { w.target = [4, 4, 3, 2, 4, 3, 4][R() * 7 | 0]; w.hold = R() * 4 | 0; }   // nothing yet: chew
+  if (!w.seq.length && w.lift !== w.target && w.lift === was) w.lift += Math.sign(w.target - w.lift) * Math.min(2, Math.abs(w.target - w.lift));
+  if (w.lift >= 4 && was < 0 && front && lead(front) >= 18) {
+    bit = true;
+    front.cut += Math.max(4, lead(front) - 12 - (R() * 4 | 0));
+    w.squint = 3; w.kick = 3; w.target = 4; w.hold = 1 + (R() * 3 | 0);
+    // the bite: a ring of sparks snaps outward, then a big burst of scraps
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; w.parts.push({ x: 15 + Math.cos(a) * 2, y: 24 + Math.sin(a), vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 1.1, ch: '*#+'[i % 3], life: 3, g: 0 }); }
+    const n = 16 + (R() * 12 | 0);
+    for (let i = 0; i < n; i++) w.parts.push({ x: 11 + R() * 9, y: 22 + R() * 4, vx: -(0.3 + R() * 2.2), vy: -(R() * 1.9) + 0.3, ch: "'.:-=*+#,`"[R() * 10 | 0], life: 9 + (R() * 14 | 0) });
+  }
+  // crumbs drop from his mouth while he chews
+  if (w.lift !== was && R() < 0.6) w.parts.push({ x: 12 + R() * 6, y: 25 + R() * 2, vx: -(R() * 0.5), vy: 0.2, ch: ".':,"[R() * 4 | 0], life: 6 + (R() * 8 | 0) });
+  // the path every sheet rides: up out of the bottom left, levelling off into his mouth
+  const path = (c) => { const d = Math.max(0, 10 - c); return 20.5 + 0.1 * d * d; };
+  // dust trails behind each sheet
+  w.papers.forEach((p) => { if (R() < 0.4) { const c = Math.max(0, p.x - R() * 3); w.parts.push({ x: c, y: path(c) + R() * p.h, vx: -(0.1 + R() * 0.3), vy: 0.1 + R() * 0.3, ch: '.', life: 5 + (R() * 6 | 0), g: 0 }); } });
+  w.papers = w.papers.filter((p) => p.w - p.cut > 0);
+  w.parts.forEach((q) => { q.x += q.vx; q.y += q.vy; q.vy += q.g == null ? 0.16 : q.g; q.life--; });
+  w.parts = w.parts.filter((q) => q.life > 0 && q.x >= 0 && q.y >= 0 && q.y < 42).slice(-90);
+  if (w.squint > 0) w.squint--;
+  if (w.blink > 0) w.blink--; else if (R() < 0.02) w.blink = 2;
+  // what to draw: every cell is [row, col, char], and only lands where the badger has nothing drawn
+  const cells = [];
+  w.papers.forEach((p) => {
+    const vis = p.w - p.cut;
+    const wave = (i) => Math.round(path(p.x + i) + 1.5 * Math.sin(i * 0.3 - w.t * 0.33 + p.ph) + 0.6 * Math.sin(i * 0.7 + w.t * 0.21));
+    for (let i = 0; i < vis; i++) {
+      const c = p.x + i; if (c < 0 || c > 25) continue;
+      const y = wave(i), prev = i ? wave(i - 1) : y;
+      const edge = i === 0 || (i === vis - 1 && !p.cut), torn = p.cut > 0 && i === vis - 1;
+      for (let k = 0; k < p.h; k++) {
+        let ch = edge ? '#' : (k === 0 || k === p.h - 1) ? '=' : ((i * 5 + k * 3) % 11 > 1 && i > 1 && i < p.w - 2) ? (k % 2 ? '-' : ':') : ' ';
+        if (torn) ch = "';:,."[(i + k + w.t) % 5];
+        if (ch !== ' ') cells.push([y + k, c, ch]);
+      }
+      // where the sheet bends, join the top and bottom edges so the outline stays whole
+      if (!torn) for (let j = Math.min(prev, y); j <= Math.max(prev, y); j++) { cells.push([j, c, '=']); cells.push([j + p.h - 1, c, '=']); }
+    }
+  });
+  w.parts.forEach((q) => cells.push([Math.round(q.y), Math.round(q.x), q.ch]));
+  // where his eye points: at the sheet. Far away it's off to the lower left; as it comes in he looks down at his mouth.
+  const L = front ? lead(front) : -99;
+  const eyeAt = (w.blink || w.squint) ? 'shut' : L >= 12 ? 'mouth' : L >= 2 ? 'near' : 'far';
+  const kicks = { 3: [0.5, 1.4], 2: [-0.3, -0.5], 1: [0, 0.2] };
+  const bounce = kicks[w.kick] || (w.lift < 0 ? [0, -0.5] : [0, 0]);
+  if (w.kick > 0) w.kick--;
+  return { lift: w.lift, cells: cells, eye: eyeAt, bounce: bounce };
+}
+badgerArt(status, frame, scene) {
   const BASE = ["                                               -:::: :::--:: %%%%%*****", "                                     %%%%%*=-:::::::::--::.:=-==--:::==+*", "                                %%%%%@%*=-::::::.:..::. .... .. ...   .:-==", "                            %%%%%%%@%=-::::::::....    .              ...:::", "                          %@%%%@@%*=::::::::........                     ...", "                       @@%%@%@@#+:::::::::.......                         .", "                     @@@@@%%%#=::::::........   ... . ..                     .", "                  @@@@%@@%%*-.::-=-::...::..............::.....   :.          .", "                @@@@@@%%#+-..:::::........:.:::::::::-----::::.. ..      . .....:..", "              @@@@@%%#*+::..:.: =: . ::::::-==+===++***===-=:::::..:::::::::.....::", "        *%%%%%%%%%#**=:::.::::::. .: :::*%%#****+++**===+*========-:===-:::::......", "  %#**+====:-=*#%%*=:......::::--:::::*%**%#******+==============++======::::::....", " #*=:::--:::.:=+**%**+:.     ..::::-+***++==+=========-::::-============-::::::....", "=:::.   .   : :=======-:. ....:=+*+**=-==++---======--:::::::---=-::::::::::..::.", "  *-.      :  .-::-==-::.   :-======:::====----=====-:::::.:::::::::::::......::::.", "  *-..:::.    ..:::::::.  ..:----:::::::::--=--===----::::::::::::.:::........:::::", "   .            .::-:.    .::::::::::-::::::::::-=--::::-:::::::::::...:::..:::::::", "      .:..... . .......  ..:::::::::::::---:---::--:-::::::::::::::::::::::::::::::", "         ::.:...:.   ...... ....:::::.:::::::::::::::::::::::::::::.:::.:....::::::", "         *=..   =:.           ......:::::::::::::..........:.. ........    .:::::::", "         *=-    *=*:..         .....::::-:::.       ....         ...      ..  .::::", "          *      *  *-:.        .....:::::.                    ...              ...", "                       :.        :...::::..", "                       ::. .... .:.  ::..                                        ..", "                        :..::..:=:  .:::.", "                        =:=:...==:  .:::", "                        *+=:.:+=:. .::.", "                  *+=   #*-.=+-::  ::.", "                   ===  *++=+:::. ..    :..", "                    -::::-+:::...... .:::::...", "                     *+*+*#:     ....::::::...     .", "                     #*+*=:.        .:-:==::..        ..", "                                     :-==--:::...", "                                     ::+=--:::...     .", "                                      ::==-----:..", "                                      ---:==::::::..      .", "                                      ::==---:::..:....", "                                      ::----:::::::....", "                                       :---::::::..:....", "                                       ::::::::::......", "                                       :::--:::::.......", "                                       ..:::::::......"];
   // each mood is a short loop of frames; a frame is a list of [row, col, lines] patches. STILL is the frame
   // shown when motion is off (reduced motion).
@@ -580,32 +655,57 @@ badgerArt(status, frame) {
   const q = (dx) => [1, 2 + dx, ['.=+**+=.', ':+.  -*+', '    .=+:', '   :+-  ', '   .:   ', '   =#=  ']], bang = (dx) => [1, 12 + dx, ['=#=', '=#=', '-+-', ' : ', '   ', '=#=']];
   const shock = (mid) => eye(['.-=====-.', mid, '`-=. .=-`']);
   const tear = (n) => [[11, 33, [':']], [12, 33, [':']], [13, 33, ['.']]][n];
+  // one sheet of homework at each step of its trip: floating in (0-3), in his mouth (4), shredded (5), scraps
+  // falling (6-7). His mouth opens to the left; the gap is rows 22-26.
+  const PAGE = ['#===#', '#-:.#', '#=-:#'];
+  const sheet = (ph) => [
+    [[23, 0, PAGE]], [[22, 3, PAGE]], [[23, 6, PAGE]], [[22, 9, PAGE]], [[22, 12, PAGE]],
+    [[22, 9, ['#=', '#-']], [22, 13, ['=', ':']], [24, 11, ["'-"]], [25, 7, ['.']]],
+    [[24, 8, ['=']], [25, 12, ["'"]], [26, 6, ['-.']], [26, 10, ['.']]],
+    [[27, 7, ['.']], [28, 11, ["'"]]]
+  ][ph];
   const MOODS = {
     idle:    { still: 2, frames: [[lidA, Zsm], [lidA, Zsm, Zmid], [lidB, Zsm, Zmid, Zbig], [lidB, Zmid, Zbig], [lidA, Zbig], [lidA]] },
-    working: { still: 3, frames: [[look(':   @#  :'), puffS], [look(':  @#   :'), puffS, puffM], [look(':   @#  :'), puffS, puffM, puffL], [look(':    @# :'), puffM, puffL, cloud('#%%#')], [look(':   @#  :'), puffL, cloud('%@@%')], [look(':  @#   :'), cloud('#%%#')]] },
+    // working = he's eating your homework. Sheets of paper float in from the left, go into his open mouth,
+    // and get shredded when the jaw comes down; the scraps fall away. Two sheets are always in the air, half a
+    // loop apart, so there's a bite every four frames. His eye tracks the next sheet.
+    working: { still: 3, frames: [0, 1, 2, 3, 4, 5, 6, 7].map((f) => [look([':  @#   :', ':  @#   :', ':   @#  :', ':   @#  :', ':    @# :', ':   @#  :', ':   @#  :', ':  @#   :'][f])].concat(sheet(f), sheet((f + 4) % 8))) },
     success: { still: 3, frames: [[grinA, star(0), g1], [grinB, star(1), g2], [grinA, star(2), g1, g3], [grinB, star(3), g2, g3], [grinA, star(2), g1], [grinB, star(1), g3]] },
     error:   { still: 1, frames: [[shock('=   .   ='), q(0), bang(0)], [shock('=  .    ='), q(0), bang(0), tear(0)], [shock('=   .   ='), q(1), bang(1), tear(1)], [shock('=    .  ='), q(1), bang(1), tear(2)], [shock('=   .   ='), q(0), bang(0)], [shock('=   .   ='), q(-1), bang(-1)]] }
   };
-  // mouth at the tip of the snout, three phases. 'half' is the art as drawn.
-  const MOUTH = {
-    shut: [13, 0, ['=:::.:-==-:: ', '  *-.:-==-::  ']],
-    half: null,
-    open: [13, 0, ['=:::.        :', '  *.         ', '  *-.      ...', '   *-..:::.   ']],
-    wide: [12, 0, [' #*=:::--:::.:', '=:::.         ', '  *.          ', '  *.          ', '  *-..:::.    ']]
-  };
-  const MOUTHS = { idle: ['shut', 'shut', 'half', 'open', 'half', 'shut'], working: ['shut', 'half', 'shut', 'half', 'shut', 'half'], success: ['open', 'wide', 'open', 'wide', 'half', 'wide'], error: ['half', 'open', 'open', 'half', 'open', 'half'] };
+  // his mouth: the lower jaw and its teeth (rows 24-31, columns 17-36) slide up toward the upper teeth.
+  // 0 = open as drawn, 2 = half, 4 = shut (teeth meet), -1 = wider than drawn.
+  const JAW = { r0: 24, r1: 31, c0: 17, c1: 36 };
+  const JAWS = { idle: [4, 4, 4, 3, 1, 3], working: [2, 4, 2, 0, 2, 4, 2, 0], success: [1, 0, -1, 0, -1, 0], error: [0, -1, 0, -1, 0, 1] };
   // how far he hops, in em of the badger's type, per frame: [x, y]
-  const BOUNCE = { idle: [[0, 0], [0, 0], [0, -0.4], [0, -0.6], [0, -0.4], [0, 0]], working: [[0, 0], [0, -0.5], [0, 0], [0, -0.5], [0, 0], [0, -0.5]], success: [[0, 0], [0, -3], [0, -4.5], [0, -3], [0, 0], [0, -1.5]], error: [[0, 0], [-1, 0], [1, 0], [-1, 0], [1, 0], [0, 0]] };
+  const BOUNCE = { idle: [[0, 0], [0, 0], [0, -0.4], [0, -0.6], [0, -0.4], [0, 0]], working: [[0, 0], [0, 0.35], [0, 0], [0, 0], [0, 0], [0, 0.35], [0, 0], [0, 0]], success: [[0, 0], [0, -3], [0, -4.5], [0, -3], [0, 0], [0, -1.5]], error: [[0, 0], [-1, 0], [1, 0], [-1, 0], [1, 0], [0, 0]] };
   const M = MOODS[status] || MOODS.idle;
   const fi = frame == null ? M.still : ((frame % M.frames.length) + M.frames.length) % M.frames.length;
-  const mouth = MOUTH[(MOUTHS[status] || MOUTHS.idle)[fi]];
-  const patches = (mouth ? [mouth] : []).concat(M.frames[fi]);
-  this.bounce = frame == null ? [0, 0] : (BOUNCE[status] || BOUNCE.idle)[fi];
+  const lift = scene ? scene.lift : frame == null ? (JAWS[status] || JAWS.idle)[M.still] : (JAWS[status] || JAWS.idle)[fi];
+  // working, live: his eye stays locked on the sheet coming in (and squints on a bite or a blink)
+  const EYES = { shut: ['=*#%#*=:`', ':  -==- :', '`:-. .-:`'], far: ['=*#%#*=:`', ':@#     :', '`:-. .-:`'], near: ['=*#%#*=:`', ':       :', '`@#. .-:`'], mouth: ['=*#%#*=:`', ':       :', '`: @#.-:`'] };
+  const patches = scene ? [eye(EYES[scene.eye] || EYES.far)] : M.frames[fi];
+  this.bounce = scene ? scene.bounce : frame == null ? [0, 0] : (BOUNCE[status] || BOUNCE.idle)[fi];
   const out = BASE.slice();
+  if (lift) {
+    // lift the lower jaw: clear where it was drawn, then draw it `lift` rows higher (or lower if negative)
+    const blk = [];
+    for (let r = JAW.r0; r <= JAW.r1; r++) { const line = (out[r] || '').padEnd(JAW.c1 + 1); blk.push(line.slice(JAW.c0, JAW.c1 + 1)); out[r] = line.slice(0, JAW.c0) + ' '.repeat(JAW.c1 - JAW.c0 + 1) + line.slice(JAW.c1 + 1); }
+    blk.forEach((row, i) => {
+      const r = JAW.r0 + i - lift; if (r < 0 || r >= out.length) return;
+      const line = (out[r] || '').padEnd(JAW.c1 + 1);
+      out[r] = line.slice(0, JAW.c0) + row.split('').map((ch, k) => ch === ' ' ? line[JAW.c0 + k] : ch).join('') + line.slice(JAW.c1 + 1);
+    });
+  }
   patches.forEach((p) => p[2].forEach((row, i) => {
     const r = p[0] + i, c = p[1], line = (out[r] || '').padEnd(c + row.length);
     out[r] = line.slice(0, c) + row.split('').map((ch, k) => ch === '`' ? line[c + k] : ch).join('') + line.slice(c + row.length);
   }));
+  if (scene) scene.cells.forEach((q) => {
+    const r = q[0], c = q[1]; if (r < 0 || r >= out.length || c < 0) return;
+    const line = (out[r] || '').padEnd(c + 1);
+    if (line[c] === ' ') out[r] = line.slice(0, c) + q[2] + line.slice(c + 1);
+  });
   return out.join('\n');
 }
 classFor(it) {
@@ -756,7 +856,7 @@ const ERR = {
 };
 const err = s.err || {};
 const mood = (s.stage === 'running' || this.busyId) ? 'working' : s.stage === 'done' ? 'success' : s.stage === 'error' ? 'error' : (this.inboxMood || 'idle');
-if (mood !== this._mood) { this._mood = mood; this.moodFrame = 0; }
+if (mood !== this._mood) { this._mood = mood; this.moodFrame = 0; this.work = null; this._art = ''; }
 const errInfo = ERR[err.kind] || ERR.failed;
 const errText = err.kind === 'offline' ? 'the black window has to stay open. double-click start-badgerbox.bat, wait for it to open, then try again.'
   : err.kind === 'mock' ? 'badgerbox is running without an api key, so it can\'t do real work yet. you can still look at a sample run from the "see a sample run" link.'
@@ -793,7 +893,7 @@ const addTodo = () => { const t = String((this.state || {}).todoText || '').trim
 const when = (iso) => { try { const d = new Date(iso); return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase(); } catch (e) { return ''; } };
 return {
   marks: this.marks,
-  badgerMood: mood, badgerArt: this.badgerArt(mood, this.moodStill ? null : (this.moodFrame || 0)), badgerLabel: 'the badger, ' + ({ idle: 'resting', working: 'working', success: 'happy', error: 'upset' })[mood],
+  badgerMood: mood, badgerArt: (this._art && this._artMood === mood) ? this._art : this.badgerArt(mood, this.moodStill ? null : (this.moodFrame || 0)), badgerLabel: 'the badger, ' + ({ idle: 'resting', working: 'working', success: 'happy', error: 'upset' })[mood],
   badgerColor: s.red ? '#C20A0A' : '#FFFFFF',
   badgerGlow: s.red ? '0 0 16px rgba(194,10,10,0.9)' : 'none',
   badgerOpacity: s.dim ? s.dim.toFixed(2) : '0.76',
