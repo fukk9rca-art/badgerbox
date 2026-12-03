@@ -174,17 +174,27 @@ async function grab(l, pageAu) {
       if (seen.length < 8) { let h = ''; try { const u = new URL(url), fin = new URL(r.url || url); h = u.hostname.split('.')[0] + ((/authuser=(\d)/.exec(url) || /\/u\/(\d)\//.exec(url) || [])[1] || '') + (fin.hostname !== u.hostname ? '>' + fin.hostname.split('.')[0] : ''); } catch (err) {} seen.push(h + ' ' + r.status + ' ' + (type.split('/')[1] || type || '?')); }
       if (!r.ok) { last = r.status === 403 || r.status === 401 ? 'no permission to download it' : 'could not download it (' + r.status + ')'; firstErr = firstErr || last; continue; }
       if (type === 'text/html') { last = 'Google asked to sign in, or the file is too big'; continue; }
-      const ext = KINDS[type];
-      if (!ext) { last = 'badgerbox can\'t read this kind of file'; continue; }
-      const blob = await r.blob();
-      if (blob.size > MAX_BYTES) { last = 'the file is bigger than 15 MB'; continue; }
       const cd = r.headers.get('content-disposition') || '';
+      let ext = KINDS[type], kind = type, blob = await r.blob();
+      if (blob.size > MAX_BYTES) { last = 'the file is bigger than 15 MB'; continue; }
+      if (!ext) {
+        // Drive often sends a file as plain "binary data" without saying what it is. Tell by its first bytes
+        // (and its name, for Word and PowerPoint, which both start the same way).
+        const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+        const sig = Array.from(head).map((b) => String.fromCharCode(b)).join('');
+        const nm = (cd + ' ' + (l.label || '')).toLowerCase();
+        kind = sig.startsWith('%PDF') ? 'application/pdf' : sig.slice(1, 4) === 'PNG' ? 'image/png' : (head[0] === 0xFF && head[1] === 0xD8) ? 'image/jpeg' : (sig.startsWith('RIFF') && sig.slice(8, 12) === 'WEBP') ? 'image/webp'
+          : sig.startsWith('PK') ? (/\.pptx/.test(nm) ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation' : /\.docx/.test(nm) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : '') : '';
+        ext = KINDS[kind];
+        if (!ext) { last = 'badgerbox can\'t read this kind of file'; continue; }
+        blob = new Blob([blob], { type: kind });
+      }
       const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd);
       let name = '';
       try { name = m ? decodeURIComponent(m[1]) : ''; } catch (err) { name = m ? m[1] : ''; }
       name = (name || l.label || 'assignment').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'assignment';
       if (!new RegExp('\\.' + ext + '$', 'i').test(name)) name = name.replace(/\.[A-Za-z0-9]{1,5}$/, '') + '.' + ext;
-      const got = { name: name, type: type, url: await toDataUrl(blob) };
+      const got = { name: name, type: kind, url: await toDataUrl(blob) };
       // a PDF of the same Google file, so badgerbox can show the real slides or pages
       if ((ext === 'pptx' || ext === 'docx') && /^https:\/\/docs\.google\.com\//.test(url)) {
         try {
