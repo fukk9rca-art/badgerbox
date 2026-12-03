@@ -37,22 +37,82 @@ async function deliver(home, payload, hash) {
   if (!out || !out[0] || out[0].result !== 'sent') throw new Error('that page is not badgerbox');
 }
 
+// Runs inside a page we opened to read, before the page's own code where possible. A browser pauses drawing in
+// a tab nobody is looking at (Brave more than Chrome), so Classroom never finishes putting the assignment or the
+// list on the page. This tells the page it is being looked at and keeps its drawing clock ticking.
+function keepAwake() {
+  if (window.__bbAwake) return; window.__bbAwake = true;
+  try { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); } catch (err) {}
+  document.addEventListener('visibilitychange', (e) => e.stopImmediatePropagation(), true);
+  try { document.hasFocus = () => true; } catch (err) {}
+  // requestAnimationFrame stops in a hidden tab, and timers slow to one a second. A message channel doesn't.
+  const queue = new Map(); let id = 0, due = false, last = 0;
+  const ch = new MessageChannel();
+  ch.port1.onmessage = () => {
+    if (performance.now() - last < 12) { ch.port2.postMessage(0); return; }
+    last = performance.now(); due = false;
+    const run = Array.from(queue.values()); queue.clear();
+    run.forEach((cb) => { try { cb(last); } catch (err) { setTimeout(() => { throw err; }, 0); } });
+  };
+  window.requestAnimationFrame = (cb) => { const i = ++id; queue.set(i, cb); if (!due) { due = true; ch.port2.postMessage(0); } return i; };
+  window.cancelAnimationFrame = (i) => { queue.delete(i); };
+  // things that wait to be scrolled into view: say they're in view
+  if (window.IntersectionObserver) {
+    window.IntersectionObserver = class {
+      constructor(cb) { this.cb = cb; }
+      observe(el) { Promise.resolve().then(() => { const r = el.getBoundingClientRect(); try { this.cb([{ target: el, isIntersecting: true, intersectionRatio: 1, boundingClientRect: r, intersectionRect: r, rootBounds: null, time: performance.now() }], this); } catch (err) {} }); }
+      unobserve() {} disconnect() {} takeRecords() { return []; }
+    };
+  }
+}
+// keep every page we open awake, from as early as the browser lets us, and again after each redirect
+const awakeTabs = new Set();
+chrome.tabs.onUpdated.addListener((id, info) => {
+  if (!awakeTabs.has(id) || !(info.status === 'loading' || info.url)) return;
+  chrome.scripting.executeScript({ target: { tabId: id }, world: 'MAIN', injectImmediately: true, func: keepAwake }).catch(() => {});
+});
+chrome.tabs.onRemoved.addListener((id) => awakeTabs.delete(id));
+const awake = (tabId) => { awakeTabs.add(tabId); return chrome.scripting.executeScript({ target: { tabId: tabId }, world: 'MAIN', injectImmediately: true, func: keepAwake }).catch(() => {}); };
+
 // Open a page in a tab you don't see, let it finish drawing, read it, close it.
 async function inBackground(url, work) {
   const tab = await chrome.tabs.create({ url: url, active: false });
+  awake(tab.id);
   try {
     await whenLoaded(tab.id);
+    await awake(tab.id);
     return await work(tab.id);
   } finally {
     chrome.tabs.remove(tab.id).catch(() => {});
+  }
+}
+// The same, in a small window brought to the front for a moment. Last resort when a hidden tab stays empty.
+async function inFront(url, work) {
+  const back = await chrome.windows.getLastFocused().catch(() => null);
+  const win = await chrome.windows.create({ url: url, focused: true, type: 'popup', width: 900, height: 700 });
+  try {
+    const tabId = win.tabs && win.tabs[0] && win.tabs[0].id;
+    awake(tabId);
+    await whenLoaded(tabId).catch(() => {});
+    return await work(tabId);
+  } finally {
+    chrome.windows.remove(win.id).catch(() => {});
+    if (back && back.id != null) chrome.windows.update(back.id, { focused: true }).catch(() => {});
   }
 }
 
 // One To-do list (Assigned or Missing). Classroom draws the list a while after the page loads, and the
 // date groups ("Last week 4") start folded. So: wait until the list has really loaded, open every folded
 // group (opening one can show more), and keep reading until the count stops growing.
-async function readList(url) {
-  return inBackground(url, async (tabId) => {
+async function readList(url, front) {
+  // a hidden tab first; if the list never showed up there, once more in a window in front
+  const r = await readListIn(inBackground, url).catch((err) => { if (/sign into/.test(err.message)) throw err; return null; });
+  if (!front || (r && r.classes.length && (r.items.length >= r.expected || r.items.length > 0))) { if (r) return r; throw new Error('could not read the To-do page'); }
+  const again = await readListIn(inFront, url).catch((err) => { if (r) return null; throw err; });
+  return again && (again.classes.length || !r) ? again : r;
+}
+async function readListIn(open, url) {
+  return open(url, async (tabId) => {
     const sigOf = (r) => r.classes.length + ':' + r.expected + ':' + r.items.map((x) => x.id).join(',');
     const settle = async (maxMs, minMs) => {
       const t0 = Date.now(); let last = '', same = 0, r = null;
@@ -89,11 +149,11 @@ async function readList(url) {
   });
 }
 
-async function syncTodo(au) {
+async function syncTodo(au, front) {
   const base = 'https://classroom.google.com/u/' + au + '/a/';
-  const assigned = await readList(base + 'not-turned-in/all');
+  const assigned = await readList(base + 'not-turned-in/all', front);
   if (!assigned.classes.length && !assigned.items.length) return { au: au, at: Date.now(), classes: [], items: [], counts: { assigned: 0, assignedSays: 0, missing: 0, missingSays: 0 } };
-  const missing = await readList(base + 'missing/all');
+  const missing = await readList(base + 'missing/all', front);
   const items = {};
   assigned.items.forEach((x) => { items[x.id] = Object.assign({}, x, { status: 'assigned' }); });
   missing.items.forEach((x) => { items[x.id] = Object.assign({}, items[x.id] || {}, x, { status: 'missing' }); });
@@ -151,6 +211,7 @@ async function fetchOne(url) {
       if (focused) back = await chrome.windows.getLastFocused().catch(() => null);
       win = await chrome.windows.create({ url: best, focused: focused, type: 'popup', width: 900, height: 700 });
       const tabId = win.tabs && win.tabs[0] && win.tabs[0].id;
+      awake(tabId);
       await whenLoaded(tabId).catch(() => {});
       const again = await read(tabId);
       note(focused ? 'window in front' : 'window', again);
@@ -190,11 +251,15 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       const asked = /^\d{1,2}$/.test(String(msg.bbSync.au || '')) ? String(msg.bbSync.au) : '';
       const tries = [asked, tabAu, store.au, '0', '1', '2', '3'].filter((x, i, a) => x && a.indexOf(x) === i);
       let data = null;
-      for (const au of tries) {
-        let got = null;
-        try { got = await syncTodo(au); } catch (err) { if (/sign into/.test(err.message)) continue; throw err; }
-        if (!data) data = got;
-        if (got.classes.length || got.items.length) { data = got; break; }
+      // hidden tabs first for every account; only if none of them shows classes, windows in front
+      for (const front of [false, true]) {
+        for (const au of tries) {
+          let got = null;
+          try { got = await syncTodo(au, front); } catch (err) { if (/sign into|could not read/.test(err.message)) continue; throw err; }
+          if (!data) data = got;
+          if (got.classes.length || got.items.length) { data = got; break; }
+        }
+        if (data && data.classes.length) break;
       }
       if (!data || !data.classes.length) throw new Error("couldn't find your classes. open Google Classroom in this browser (signed into your school account), then sync again.");
       await chrome.storage.local.set({ au: data.au });
