@@ -122,20 +122,45 @@ async function fetchOne(url) {
     return got || { title: '', text: '', links: [], videos: [], other: [], au: null };
   };
   const empty = (r) => !r.links.length && !r.videos.length && !(r.other || []).length;
+  // a page that came back with next to nothing on it didn't load the assignment at all
+  const blank = (r) => empty(r) && !(r.text || '').trim() && (!r.dbg || r.dbg.chars < 250);
+  const tries = [];
+  const note = (how, r) => { if (r && r.dbg) tries.push(Object.assign({ how: how }, r.dbg)); };
   let info = await inBackground(url, read);
+  note('tab', info);
+  // the address may be missing which Google account to use (/u/1/...), which shows an empty page when your
+  // school account isn't the first one. Try again with the account the last sync used.
+  let best = url;
+  if (blank(info)) {
+    const au = (await chrome.storage.local.get({ au: '' })).au;
+    const m = /^https:\/\/classroom\.google\.com\/(?:u\/(\d+)\/)?(.*)$/.exec(url);
+    const order = [au, '0', '1', '2', '3'].filter((x, i, a) => x !== '' && x != null && a.indexOf(x) === i && (!m || x !== m[1]));
+    for (const n of order) {
+      const alt = 'https://classroom.google.com/u/' + n + '/' + (m ? m[2] : '');
+      const r = await inBackground(alt, read).catch(() => null);
+      note('tab u' + n, r);
+      if (r && !blank(r)) { info = r; best = alt; break; }
+    }
+  }
   // Classroom sometimes doesn't draw an assignment in a tab nobody is looking at. Then read it in a small
-  // window of its own (not focused), which closes itself when done.
-  if (empty(info)) {
-    const first = info.dbg || null;
-    let win = null;
+  // window of its own: first without taking focus, and if that still shows nothing, in front for a moment.
+  for (const focused of [false, true]) {
+    if (!(focused ? blank(info) : empty(info))) break;
+    let win = null, back = null;
     try {
-      win = await chrome.windows.create({ url: url, focused: false, type: 'popup', width: 900, height: 700 });
+      if (focused) back = await chrome.windows.getLastFocused().catch(() => null);
+      win = await chrome.windows.create({ url: best, focused: focused, type: 'popup', width: 900, height: 700 });
       const tabId = win.tabs && win.tabs[0] && win.tabs[0].id;
       await whenLoaded(tabId).catch(() => {});
       const again = await read(tabId);
-      if (again) { again.dbg = Object.assign({ first: first, window: true }, again.dbg || {}); info = again; }
-    } catch (err) {} finally { if (win) chrome.windows.remove(win.id).catch(() => {}); }
+      note(focused ? 'window in front' : 'window', again);
+      if (again && (!blank(again) || blank(info))) info = again;
+    } catch (err) {} finally {
+      if (win) chrome.windows.remove(win.id).catch(() => {});
+      if (back && back.id != null) chrome.windows.update(back.id, { focused: true }).catch(() => {});
+    }
   }
+  if (info) info.dbg = { tries: tries };
   const files = [], failed = [], context = [];
   await Promise.all((info.links || []).slice(0, 6).map((l) => grab(l, info.au).then((f) => files.push(f), (err) => failed.push({ name: l.label || 'attached file', note: err.message }))));
   await Promise.all((info.videos || []).slice(0, 4).map((v) => transcript(v.id).then((t) => context.push({

@@ -38,7 +38,7 @@ function collect() {
   const allA = document.querySelectorAll('a[href]');
   const att = [];
   document.querySelectorAll('a[href],[role="link"],[aria-label*="ttachment"]').forEach((el) => { if (att.length < 8 && shown(el) && !el.closest('nav,header,[role="navigation"]')) { let h = ''; try { h = new URL(el.href || location.href).hostname.replace(/^www\./, '') + (el.href ? new URL(el.href).pathname.split('/').slice(0, 3).join('/') : ''); } catch (e) {} const l = String(el.getAttribute('aria-label') || el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (l || h) att.push(h + ' | ' + l); } });
-  out.dbg = { att: att, a: allA.length, shown: Array.prototype.filter.call(allA, shown).length, vis: document.visibilityState, w: window.innerWidth, h: window.innerHeight, flat: flat, chars: (document.body && document.body.innerText || '').length };
+  out.dbg = { at: location.pathname.replace(/(\/[ac]\/)[\w-]+/g, '$1…').slice(0, 40), title: document.title.slice(0, 40), says: (document.body && document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 90), att: att, a: allA.length, shown: Array.prototype.filter.call(allA, shown).length, vis: document.visibilityState, w: window.innerWidth, h: window.innerHeight, flat: flat, chars: (document.body && document.body.innerText || '').length };
   const onClassroom = /(^|\.)classroom\.google\.com$/.test(location.hostname);
   const onAssignment = /\/c\/[^/]+\/(a|m|sa|mc)\/[^/]+/.test(location.pathname);
   // YouTube videos: the page itself, links, and embedded players
