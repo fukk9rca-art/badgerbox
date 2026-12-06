@@ -30,6 +30,13 @@ Rules:
   top-left corner of where the writing should start, as fractions of the image's width and height (0 to 1),
   w = how wide the space is as a fraction of the width. Look carefully at the layout: answers must not sit on
   top of printed text. Use null when the assignment was not an image or there is no sensible spot.
+- Already filled in. Look at whether the worksheet already has an answer written where this question's answer
+  goes: handwriting, typed text in the blank, or a row that is marked as an example (\"example\", \"ejemplo\",
+  \"modelo\", \"e.g.\", a sample row at the top of a table) with its answer cell already filled in. If so, add
+  "written": {"kind": "example" or "student", "said": "exactly what is written there", "right": true or false},
+  and set "place" and "anchor" to null: nothing is to be written there. Still work the question and explain it in
+  the steps (for an example row, explain how the example's answer comes about). "right" says whether what is
+  written matches your own answer. Never write an answer next to one that is already there. Otherwise "written": null.
 - Several files. The student may give more than one file. Complete every file marked ASSIGNMENT, and use every
   file, including the ones marked REFERENCE ONLY, as context for the others. Example: a vocabulary sheet shows
   the words the class is learning, so use those words, spellings and forms in the other assignment. If a file
@@ -55,7 +62,7 @@ Rules:
 - Reply with JSON only, no prose, in exactly this shape:
 {"subject": "short subject, e.g. chemistry", "level": "easy|medium|hard", "title": "short name for the assignment",
  "questions": [{"number": 1, "text": "the question as written", "answer": "the final answer",
-   "steps": [{"text": "...", "result": "...", "why": "..."}], "unclear": null, "figure": null, "place": null, "anchor": null, "file": 1}]}`;
+   "steps": [{"text": "...", "result": "...", "why": "..."}], "unclear": null, "figure": null, "place": null, "anchor": null, "written": null, "file": 1}]}`;
 
 const CHECK_SYSTEM = `You are the checker for badgerbox. For each question, solve it yourself from scratch using a
 different method or route than the obvious one (work backwards, substitute the answer in, estimate, use
@@ -139,8 +146,11 @@ export default async function handler(req, res) {
       const c = checks.find((x) => String(x.number) === String(q.number)) || checks[i] || null;
       const agree = !!(c && c.agree);
       const flag = q.unclear || (c && !c.agree ? (c.note || 'the second way gave a different answer') : (!c ? 'the check pass did not finish, so this answer is unchecked' : null));
+      const wr = (q.written && typeof q.written === 'object' && String(q.written.said || '').trim()) ? { kind: q.written.kind === 'example' ? 'example' : 'student', said: String(q.written.said).slice(0, 300), right: q.written.kind === 'example' ? true : !!q.written.right } : null;
+      if (wr) { q.place = null; q.anchor = null; }
       return {
         number: q.number || i + 1,
+        written: wr,
         text: String(q.text || ''),
         ans: String(q.answer || ''),
         steps: (q.steps || []).slice(0, 6).map((s) => ({ text: String(s.text || ''), result: String(s.result || ''), why: String(s.why || '') })),

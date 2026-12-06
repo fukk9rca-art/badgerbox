@@ -38,7 +38,7 @@ function fakeReply(system, content) {
   }
   if (/ONE QUESTION IS BEING DONE AGAIN/.test(asked)) return JSON.stringify({ subject: 'algebra', level: 'easy', title: 'linear equations', questions: [
     { number: 2, text: 'Solve 2x - 1 = 9', answer: 'x = 5', unclear: null, steps: [{ text: 'add 1 to both sides', result: '2x = 10', why: 'undo the - 1.' }, { text: 'divide by 2', result: 'x = 5', why: 'undo the times 2.' }] }] });
-  return JSON.stringify({ subject: 'algebra', level: 'easy', title: 'linear equations', questions: [
+  const full = ({ subject: 'algebra', level: 'easy', title: 'linear equations', questions: [
     { number: 1, text: 'Solve 3x + 7 = 22', answer: 'x = 5', unclear: null, anchor: { p: 2, slide: 1 }, place: { page: 1, x: 0.55, y: 0.1, w: 0.4 }, steps: [
       { text: 'take 7 from both sides', result: '3x = 15', why: 'undo the + 7 first so the x term is alone.' },
       { text: 'divide both sides by 3', result: 'x = 5', why: 'undo the times 3.' }] },
@@ -54,6 +54,9 @@ function fakeReply(system, content) {
       { text: 'pick equal bins', result: 'width 10', why: 'equal bins make the bars comparable.' },
       { text: 'count the scores in each bin', result: '1, 5, 5, 2', why: 'each score goes in exactly one bin.' }] }
   ] });
+  // test hook: a sheet that already has an example row and one of the student's own answers on it
+  if (/already-filled/.test(asked)) { full.questions[0].written = { kind: 'example', said: 'x = 5', right: true }; full.questions[2].written = { kind: 'student', said: 'm = 3', right: false }; }
+  return JSON.stringify(full);
 }
 
 // Returns the reply text. With full: true, returns { text, cut } where cut means the reply hit the length limit.

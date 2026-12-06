@@ -159,19 +159,21 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 <div class="bb-rise bb-q" data-n="{{ q.num }}" style="display: flex; flex-direction: column; border-top: {{ q.topLine }}; animation-delay: {{ q.delay }}">
 <button type="button" class="bb-row" aria-expanded="{{ q.openAttr }}" onClick="{{ q.toggle }}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2ch; width: 100%; min-height: 64px; box-sizing: border-box; padding: 10px 2ch; text-align: left; background: #000000; color: #FFFFFF; border: 0; font: inherit">
 <span style="flex: 0 0 auto; min-width: 3ch; padding: 0 6px; background: {{ q.numBg }}; color: #000000; font-size: 18px; font-weight: 700; text-align: center; box-shadow: 3px 3px 0 #6E6E6E">#{{ q.num }}</span>
+<sc-if value="{{ q.hasMark }}" hint-placeholder-val="{{ false }}"><span class="bb-mark" data-mark="{{ q.markKind }}" title="{{ q.markTitle }}" aria-label="{{ q.markTitle }}" style="flex: 0 0 auto; min-width: 1.4ch; text-align: center; font-size: 22px; font-weight: 700; color: {{ q.markColor }}">{{ q.mark }}</span></sc-if>
 <span style="flex: 1 1 26ch; min-width: 0; color: #BDBDBD; overflow-wrap: anywhere">{{ q.question }}</span>
 <span class="bb-a" style="flex: 0 1 auto; max-width: 100%; font-size: 20px; font-weight: 700; overflow-wrap: anywhere">{{ q.answerShort }}</span>
 <sc-if value="{{ q.isOk }}" hint-placeholder-val="{{ true }}">
 <span class="bb-chip" style="flex: 0 0 auto; padding: 0 1ch; border: 1px solid #6E6E6E; color: #BDBDBD">{{ q.okLabel }}</span>
 </sc-if>
 <sc-if value="{{ q.isFlag }}" hint-placeholder-val="{{ false }}">
-<span class="bb-chip bb-look" style="flex: 0 0 auto; padding: 0 1ch; border: 1px solid #FFFFFF; background: #FFFFFF; color: #000000; font-weight: 700"><span class="bb-alarm" aria-hidden="true">!</span> {{ q.flagLabel }}</span>
+<span class="bb-chip bb-look" style="flex: 0 0 auto; padding: 0 1ch; border: 1px solid #FFFFFF; background: #FFFFFF; color: #000000; font-weight: 700"><span class="bb-alarm" aria-hidden="true">?</span> {{ q.flagLabel }}</span>
 </sc-if>
 <span aria-hidden="true" style="flex: 0 0 1ch; color: #A8A8A8">{{ q.arrow }}</span>
 </button>
 
 <sc-if value="{{ q.open }}" hint-placeholder-val="{{ false }}">
 <div class="bb-open" style="display: flex; flex-direction: column; gap: 20px; padding: 8px 2ch 24px 7ch">
+<sc-if value="{{ q.hasWritten }}" hint-placeholder-val="{{ false }}"><div class="bb-written" style="margin: 0 0 12px; padding: 8px 2ch; border: 1px solid {{ q.writtenBorder }}; color: #FFFFFF">{{ q.writtenNote }}</div></sc-if>
 
 <sc-if value="{{ q.isFlag }}" hint-placeholder-val="{{ false }}">
 <div class="bb-flagbox" style="display: flex; flex-direction: column; gap: 12px; padding: 16px 2ch; border: 2px solid #FFFFFF; box-shadow: 6px 6px 0 #6E6E6E; background: #000000; color: #FFFFFF">
@@ -505,13 +507,14 @@ const ask = (i) => {
   });
 };
 // the files the download makes: one per assignment, in the format it came in
-const placeOf = (i) => { const pl = ui.moved[i] || QL[i].place; return (pl && pl.x != null && pl.y != null) ? pl : null; };
+// an answer that is already on the sheet (yours, or an example row) is never written over or beside
+const placeOf = (i) => { const pl = ui.moved[i] || (QL[i].written ? null : QL[i].place); return (pl && pl.x != null && pl.y != null) ? pl : null; };
 const itemsOn = (pg) => QL.map((q, i) => ({ i: i, pl: placeOf(i) })).filter((x) => x.pl && Number(x.pl.page || 1) === pg.gi + 1).map((x) => ({ i: x.i, pl: x.pl, text: lineOf(x.i), byUser: !!ui.moved[x.i] }));
 const partKind = (f, pgs, orig) => orig ? orig.kind : (pgs.length ? ((f.origin === 'pdf' || pgs.length > 1 || (run.meta || {}).fromPdf) ? 'pdf' : 'png') : 'clean');
 const parts = AF.map((f, k) => {
   const pgs = pages.filter((p) => !MULTI || fileOf(p) === Number(f.n));
   const orig = (this.orig || []).filter((o) => fileOf(o) === Number(f.n))[0] || null;
-  const qi = QL.map((_, i) => i).filter((i) => partIdx(QL[i]) === k);
+  const qi = QL.map((_, i) => i).filter((i) => partIdx(QL[i]) === k && !(QL[i].written && !ui.moved[i]));
   return { name: MULTI ? f.name : ((run.meta || {}).fileName || run.title || f.name), title: run.title || 'worksheet', kind: partKind(f, pgs, orig), orig: orig,
     pages: pgs.map((p) => ({ url: p.url, items: itemsOn(p) })),
     answers: qi.map((i) => ({ i: i, n: numOf(i), text: QL[i].text, line: lineOf(i), anchor: QL[i].anchor, steps: QL[i].steps })) };
@@ -540,6 +543,7 @@ const BP = window.bbPlot || null;
 const items = (this.order || []).map((i, k) => {
   const q = QL[i];
   const isFlag = flagged(i), isOpen = open === i, m = mode[i];
+  const wr = q.written || null;
   const ans = ansOf(i);
   const long = ans.length > 48 || /\n/.test(ans);
   const st = ui.status[i];
@@ -548,6 +552,14 @@ const items = (this.order || []).map((i, k) => {
   const fig = (q.figure && BP) ? (() => { try { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(BP.svg(q.figure, 560)); } catch (e) { return ''; } })() : '';
   return {
     num: numOf(i),
+    // marks beside the number: ! red = what you wrote looks wrong, * = already on the sheet and left alone, ? = badgerbox isn't sure
+    hasMark: !!(wr || isFlag),
+    markKind: wr && !wr.right ? 'fix' : wr ? 'kept' : 'unsure',
+    mark: wr && !wr.right ? '!' : wr ? '*' : '?',
+    markColor: wr && !wr.right ? '#C20A0A' : '#FFFFFF',
+    markTitle: wr && !wr.right ? 'you wrote "' + wr.said + '". badgerbox gets a different answer. your sheet is left as it is.' : wr ? (wr.kind === 'example' ? 'an example row that was already filled in. nothing is written there, it is just explained.' : 'you already answered this one ("' + wr.said + '"). it is left as it is.') : 'badgerbox is not sure about this one',
+    hasWritten: !!wr, writtenBorder: wr && !wr.right ? '#C20A0A' : '#6E6E6E',
+    writtenNote: !wr ? '' : wr.kind === 'example' ? 'example row, already filled in on your sheet ("' + wr.said + '"). badgerbox writes nothing there and just explains it.' : wr.right ? 'already on your sheet: "' + wr.said + '". that matches, so it is left alone.' : 'your sheet says "' + wr.said + '". badgerbox gets "' + ans + '". your sheet is left as it is, so change it yourself if you agree.',
     numBg: isOpen ? '#FFFFFF' : '#8F8F8F',
     arrow: isOpen ? 'v' : '>',
     question: q.text,
