@@ -920,7 +920,7 @@ return {
   badgerMood: mood, badgerArt: (this._art && this._artMood === mood) ? this._art : this.badgerArt(mood, this.moodStill ? null : (this.moodFrame || 0)), badgerLabel: 'the badger, ' + ({ idle: 'resting', working: 'working', success: 'happy', error: 'upset' })[mood],
   badgerColor: s.red ? '#C20A0A' : '#FFFFFF',
   badgerGlow: s.red ? '0 0 16px rgba(194,10,10,0.9)' : 'none',
-  badgerOpacity: s.dim ? s.dim.toFixed(2) : '0.76',
+  badgerOpacity: s.dim ? s.dim.toFixed(2) : '1',
   logoOpacity: s.dim ? (s.dim / 0.76).toFixed(2) : '1',
   stale: !!(API && API.serverStale()),
   noKey: !!s.noKey,
