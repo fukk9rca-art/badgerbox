@@ -15,8 +15,15 @@ function whenLoaded(tabId) {
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function run(tabId, func, args) {
-  const out = await chrome.scripting.executeScript({ target: { tabId: tabId }, func: func, args: args || [] });
-  return out && out[0] ? out[0].result : null;
+  // while a page is still on its way somewhere (a blank page, a redirect, Google's sign-in), the browser refuses
+  // to let us read it. That's not a failure yet: say "nothing yet" and let the caller look again.
+  try {
+    const out = await chrome.scripting.executeScript({ target: { tabId: tabId }, func: func, args: args || [] });
+    return out && out[0] ? out[0].result : null;
+  } catch (err) {
+    if (/cannot access|must request permission|cannot be scripted|frame with id|no tab with id|error page/i.test(String(err && err.message || err))) return null;
+    throw err;
+  }
 }
 
 // Runs inside the badgerbox page: waits until the page is ready, then passes the payload to it.
@@ -178,6 +185,13 @@ async function fetchOne(url) {
       same = sig === last ? same + 1 : 0; last = sig;
       // attachments and add-on cards show up after the text, so give them a few seconds before stopping
       if (has && same >= 2 && (k >= 7 || r.links.length || r.videos.length || (r.other || []).length)) break;
+    }
+    if (!got) {
+      // never got to read it: say where the tab ended up
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      const host = tab && tab.url ? (() => { try { return new URL(tab.url).hostname; } catch (err) { return ''; } })() : '';
+      if (/accounts\.google\./.test(host)) throw new Error('Google asked you to sign in. open Google Classroom in this browser, sign into your school account, then try again.');
+      if (host && !/(^|\.)classroom\.google\.com$/.test(host)) throw new Error('classroom sent this assignment to ' + host + ', which badgerbox can\'t read. open it in classroom.');
     }
     return got || { title: '', text: '', links: [], videos: [], other: [], au: null };
   };
