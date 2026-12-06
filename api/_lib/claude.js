@@ -4,6 +4,27 @@
 // answers { source: 'mock' } and the site shows its built-in sample run.
 
 export const MODEL = process.env.BADGERBOX_MODEL || 'claude-sonnet-5-5';
+// Which model does a run, by the student's grade level: lighter work goes to a faster, cheaper model.
+//   6th-8th  -> BADGERBOX_MODEL_LOW  (default claude-haiku-5-5)
+//   9th-12th -> BADGERBOX_MODEL      (default claude-sonnet-5-5)
+//   college  -> BADGERBOX_MODEL_HIGH (default: the same as 9th-12th; set it to claude-opus-5-5 for the heaviest model)
+// No grade picked: the 9th-12th model.
+export const GRADES = ['6', '7', '8', '9', '10', '11', '12', 'college'];
+export function gradeOf(v) { const g = String(v == null ? '' : v).toLowerCase(); return GRADES.indexOf(g) === -1 ? '' : g; }
+export function modelFor(grade) {
+  const g = gradeOf(grade);
+  if (g === '6' || g === '7' || g === '8') return process.env.BADGERBOX_MODEL_LOW || 'claude-haiku-5-5';
+  if (g === 'college') return process.env.BADGERBOX_MODEL_HIGH || MODEL;
+  return MODEL;
+}
+export function gradeText(grade) {
+  const g = gradeOf(grade);
+  if (!g) return '';
+  const who = g === 'college' ? 'a college student' : 'in ' + g + 'th grade';
+  return 'The student is ' + who + '. Write every answer the way a strong student at that level would write it: that length, that vocabulary, that sentence structure. ' +
+    (g === 'college' ? 'Full, precise answers with the reasoning a college course expects.' : Number(g) <= 8 ? 'Keep answers short and plain: a middle schooler writes a few words or one simple sentence where an older student would write a paragraph. No advanced vocabulary or grammar the class would not have reached yet.' : Number(g) <= 10 ? 'Clear, direct answers of a sentence or two unless the question asks for more.' : 'Developed answers with some detail, but still a high school student\'s voice.') +
+    ' Explain the steps at that level too. In a language class, stay inside the grammar and vocabulary that level has covered.';
+}
 
 // BADGERBOX_FAKE=1 pretends a model is connected and returns canned answers.
 // It exists only to test the live code path without a key or any cost.
@@ -61,7 +82,7 @@ function fakeReply(system, content) {
 
 // Returns the reply text. With full: true, returns { text, cut } where cut means the reply hit the length limit.
 // meter (optional): { tokens } that this call's input and output tokens are added to, so a run can be charged by size.
-export async function callModel({ system, content, maxTokens = 8000, full = false, meter = null }) {
+export async function callModel({ system, content, maxTokens = 8000, full = false, meter = null, model = null }) {
   if (FAKE) {
     await new Promise((r) => setTimeout(r, Number(process.env.BADGERBOX_FAKE_DELAY) || 0));
     let t = fakeReply(system, content);
@@ -83,7 +104,7 @@ export async function callModel({ system, content, maxTokens = 8000, full = fals
       'anthropic-version': '2023-06-01'
     },
     body: JSON.stringify({
-      model: MODEL,
+      model: model || MODEL,
       max_tokens: maxTokens,
       system,
       messages: [{ role: 'user', content }]
@@ -113,8 +134,8 @@ function repairLocally(text) {
 // Ask the model for JSON and make sure JSON comes back. If the reply is broken it is repaired here when
 // possible, otherwise the model is asked once more: to carry on shorter if it ran out of room, or to fix
 // the broken reply if a quote or bracket was off.
-export async function callJson({ system, content, maxTokens = 8000, meter = null }) {
-  const first = await callModel({ system, content, maxTokens, full: true, meter });
+export async function callJson({ system, content, maxTokens = 8000, meter = null, model = null }) {
+  const first = await callModel({ system, content, maxTokens, full: true, meter, model });
   try { return parseJson(first.text); } catch (err) { /* fall through to repairs */ }
   const local = repairLocally(first.text);
   if (local) return local;
@@ -122,7 +143,7 @@ export async function callJson({ system, content, maxTokens = 8000, meter = null
     const again = await callModel({
       system,
       content: content.concat([{ type: 'text', text: 'Your last reply was too long and got cut off. Answer again, complete this time: keep every question, but at most 3 steps each, and one short sentence for each "why".' }]),
-      maxTokens: Math.min(32000, maxTokens * 2), full: true, meter
+      maxTokens: Math.min(32000, maxTokens * 2), full: true, meter, model
     });
     try { return parseJson(again.text); } catch (err) { const l2 = repairLocally(again.text); if (l2) return l2; }
     throw new Error('this assignment is too long to do in one go. run it in two parts (half the pages each).');
@@ -130,7 +151,7 @@ export async function callJson({ system, content, maxTokens = 8000, meter = null
   const fixed = await callModel({
     system: 'You fix broken JSON. Reply with the corrected JSON only and change nothing else: same keys, same text. Escape double quotes inside strings as \\" and backslashes as \\\\, and remove raw line breaks inside strings.',
     content: [{ type: 'text', text: first.text.slice(0, 120000) }],
-    maxTokens: Math.min(32000, maxTokens + 2000), meter
+    maxTokens: Math.min(32000, maxTokens + 2000), meter, model
   });
   try { return parseJson(fixed); } catch (err) { const l3 = repairLocally(fixed); if (l3) return l3; }
   throw new Error('the answer came back garbled twice. press run again.');
