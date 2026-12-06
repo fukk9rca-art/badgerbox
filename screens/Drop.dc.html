@@ -154,9 +154,9 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 </div>
 </div>
 <div style="display: flex; flex-direction: column; gap: 12px; padding: 20px 2ch; border: 2px solid #FFFFFF; background: #000000; box-shadow: 8px 8px 0 #6E6E6E">
-<div style="font-weight: 700; font-size: 20px">your grade</div>
+<div style="font-weight: 700; font-size: 20px">skill level</div>
 <div style="color: #BDBDBD; max-width: 68ch">badgerbox writes at this level: how long the answers are and which words it uses.</div>
-<div role="radiogroup" aria-label="your grade level" style="display: flex; flex-wrap: wrap; gap: 8px">
+<div role="radiogroup" aria-label="skill level" style="display: flex; flex-wrap: wrap; gap: 8px">
 <sc-for list="{{ grades }}" as="g" hint-placeholder-count="8">
 <button type="button" role="radio" class="bb-btn" aria-checked="{{ g.onAttr }}" onClick="{{ g.pick }}" style="min-height: 44px; min-width: 6ch; padding: 0 1.5ch; background: {{ g.bg }}; color: {{ g.fg }}; border: 1px solid {{ g.line }}; font: inherit; font-weight: {{ g.weight }}; cursor: pointer">{{ g.label }}</button>
 </sc-for>
@@ -320,8 +320,8 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 <label id="bb-voice-row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; cursor: pointer"><input id="bb-voice" class="bb-chk" type="checkbox" checked="{{ myVoice }}" onChange="{{ onVoice }}"><span style="font-weight: {{ voiceWeight }}">my voice</span><span style="color: #A8A8A8">{{ voiceNote }}</span></label>
 </sc-if>
 
-<div id="bb-grade" role="radiogroup" aria-label="your grade level" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px">
-<span style="color: #BDBDBD; margin-right: 1ch">your grade</span>
+<div id="bb-grade" role="radiogroup" aria-label="skill level" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px">
+<span style="color: #BDBDBD; margin-right: 1ch">skill level</span>
 <sc-for list="{{ grades }}" as="g" hint-placeholder-count="8">
 <button type="button" role="radio" class="bb-btn bb-grade" data-grade="{{ g.key }}" aria-checked="{{ g.onAttr }}" onClick="{{ g.pick }}" style="min-height: 40px; min-width: 5ch; padding: 0 1ch; background: {{ g.bg }}; color: {{ g.fg }}; border: 1px solid {{ g.line }}; font: inherit; font-weight: {{ g.weight }}; cursor: pointer">{{ g.label }}</button>
 </sc-for>
