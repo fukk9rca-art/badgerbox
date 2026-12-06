@@ -76,98 +76,139 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 
 
 <sc-if value="{{ panelPast }}" hint-placeholder-val="{{ false }}">
-<section aria-label="past runs" class="bb-pad" style="position: relative; z-index: 7; display: flex; flex-direction: column; gap: 12px; padding: 20px 32px; border-bottom: 2px solid #FFFFFF; background: #000000">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><h2 style="margin: 0; font-size: 20px">past runs</h2><span style="color: #A8A8A8">kept on this computer</span>
-<sc-if value="{{ hasPast }}" hint-placeholder-val="{{ true }}"><button type="button" class="bb-btn" onClick="{{ clearPast }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">clear all</button></sc-if>
-<button type="button" class="bb-btn" onClick="{{ closePanels }}" style="margin-left: auto; min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">close</button></div>
-<sc-if value="{{ noPast }}" hint-placeholder-val="{{ false }}"><div style="color: #A8A8A8">nothing yet. finished runs show up here.</div></sc-if>
-<div style="display: flex; flex-direction: column">
+<section aria-label="past runs" class="bb-pad bb-page" style="position: relative; z-index: 6; flex: 1; box-sizing: border-box; width: 100%; max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; padding: 56px 40px 72px">
+<div class="bb-rise" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px">
+<div style="flex: 1 1 30ch; min-width: 0">
+<div style="color: #BDBDBD">&gt; everything he's eaten</div>
+<h1 style="margin: 4px 0 10px; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.05; font-weight: 700">past runs</h1>
+<div style="color: #BDBDBD; max-width: 68ch">every finished run is kept on this computer, and only here. open one to see its answers and steps again.</div>
+</div><sc-if value="{{ hasPast }}" hint-placeholder-val="{{ true }}"><button type="button" class="bb-btn" onClick="{{ clearPast }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #A8A8A8; border: 0; font: inherit; text-decoration: underline; cursor: pointer">clear all</button></sc-if>
+</div>
+<sc-if value="{{ noPast }}" hint-placeholder-val="{{ false }}"><div style="padding: 28px 2ch; border: 1px dashed #6E6E6E; color: #BDBDBD; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px"><span style="flex: 1 1 24ch">nothing yet. finished runs show up here.</span><button type="button" class="bb-inv" onClick="{{ closePanels }}" style="min-height: 48px; padding: 0 2.5ch; background: #FFFFFF; color: #000000; border: 2px solid #FFFFFF; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 5px 5px 0 #6E6E6E">feed him &gt;&gt;</button></div></sc-if>
+<div style="display: flex; flex-direction: column; gap: 14px">
 <sc-for list="{{ past }}" as="p" hint-placeholder-count="3">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 4px 0; border-top: 1px solid #3A3A3A">
-<button type="button" class="bb-btn" onClick="{{ p.open }}" style="flex: 1 1 30ch; min-height: 48px; padding: 0 1ch; text-align: left; background: #000000; color: #FFFFFF; border: 0; font: inherit"><span style="font-weight: 700">{{ p.title }}</span> <span style="color: #A8A8A8">{{ p.info }}</span></button>
-<button type="button" class="bb-btn" onClick="{{ p.remove }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">remove</button>
+<div class="bb-past" style="display: flex; flex-wrap: wrap; align-items: stretch; border: 2px solid #FFFFFF; background: #000000; box-shadow: 8px 8px 0 #6E6E6E">
+<button type="button" class="bb-btn" onClick="{{ p.open }}" style="flex: 1 1 30ch; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 72px; padding: 12px 2ch; text-align: left; background: #000000; color: #FFFFFF; border: 0; font: inherit; cursor: pointer"><span style="font-size: 20px; font-weight: 700; overflow-wrap: anywhere">{{ p.title }}</span><span style="color: #A8A8A8">{{ p.info }}</span></button>
+<button type="button" class="bb-btn" onClick="{{ p.open }}" style="min-height: 72px; padding: 0 2.5ch; background: #000000; color: #FFFFFF; border: 0; border-left: 2px solid #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">see answers &gt;&gt;</button>
+<button type="button" class="bb-btn" onClick="{{ p.remove }}" style="min-height: 72px; padding: 0 2ch; background: #000000; color: #A8A8A8; border: 0; border-left: 1px solid #3A3A3A; font: inherit; cursor: pointer">remove</button>
 </div>
 </sc-for>
 </div>
-</section>
-</sc-if>
-
-<sc-if value="{{ panelClasses }}" hint-placeholder-val="{{ false }}">
-<section aria-label="my classes" class="bb-pad" style="position: relative; z-index: 7; display: flex; flex-direction: column; gap: 12px; padding: 20px 32px; border-bottom: 2px solid #FFFFFF; background: #000000">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><h2 style="margin: 0; font-size: 20px">my classes</h2><span style="color: #A8A8A8">badgerbox picks the one that matches each assignment</span>
-<button type="button" class="bb-btn" onClick="{{ closePanels }}" style="margin-left: auto; min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">close</button></div>
-<div style="color: #BDBDBD; max-width: 72ch">add each class and how your teacher wants the work done (one rule per line): "show units on every step", "round to 3 significant figures", "MLA citations".</div>
-<sc-if value="{{ noClasses }}" hint-placeholder-val="{{ false }}"><div style="color: #A8A8A8">no classes yet.</div></sc-if>
-<div style="display: flex; flex-direction: column; gap: 12px; max-width: 900px">
-<sc-for list="{{ classes }}" as="c" hint-placeholder-count="2">
-<div class="bb-class" style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; padding: 12px 2ch; border: 1px solid #6E6E6E">
-<div style="flex: 1 1 22ch; min-width: 0; display: flex; flex-direction: column; gap: 4px">
-<label for="{{ c.nameId }}" style="color: #A8A8A8">class</label>
-<input id="{{ c.nameId }}" class="bb-in" type="text" maxlength="80" value="{{ c.name }}" onInput="{{ c.onName }}" placeholder="10th grade chemistry" style="min-height: 44px; box-sizing: border-box; width: 100%; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">
-</div>
-<div style="flex: 2 1 32ch; min-width: 0; display: flex; flex-direction: column; gap: 4px">
-<label for="{{ c.rulesId }}" style="color: #A8A8A8">how they want it done</label>
-<textarea id="{{ c.rulesId }}" class="bb-in" rows="3" value="{{ c.rules }}" onInput="{{ c.onRules }}" placeholder="show units on every step" style="box-sizing: border-box; width: 100%; padding: 8px 1ch; resize: vertical; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit"></textarea>
-</div>
-<sc-if value="{{ c.fromCr }}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-end; min-height: 44px; display: inline-flex; align-items: center; color: #A8A8A8">{{ c.crNote }}</span></sc-if>
-<button type="button" class="bb-btn" onClick="{{ c.remove }}" style="align-self: flex-end; min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">remove</button>
-</div>
-</sc-for>
-</div>
-<div><button type="button" id="bb-add-class" class="bb-btn" onClick="{{ addClass }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">+ add a class</button> <span style="color: #A8A8A8">saved on this computer as you type.</span></div>
-</section>
-</sc-if>
-
-<sc-if value="{{ panelSettings }}" hint-placeholder-val="{{ false }}">
-<section aria-label="settings" class="bb-pad" style="position: relative; z-index: 7; display: flex; flex-direction: column; gap: 12px; padding: 20px 32px; border-bottom: 2px solid #FFFFFF; background: #000000">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><h2 style="margin: 0; font-size: 20px">settings</h2>
-<button type="button" class="bb-btn" onClick="{{ closePanels }}" style="margin-left: auto; min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">close</button></div>
-<div style="display: flex; flex-direction: column; gap: 4px; max-width: 900px">
-<label for="bb-voice-sample" style="font-weight: 700">your writing sample</label>
-<div style="color: #BDBDBD">paste a paragraph or two you wrote yourself. when "my voice" is on, writing answers are matched to how you write.</div>
-<textarea id="bb-voice-sample" class="bb-in" rows="6" value="{{ voiceSample }}" onInput="{{ onVoiceSample }}" placeholder="something you wrote for class" style="box-sizing: border-box; width: 100%; padding: 8px 1ch; resize: vertical; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit"></textarea>
-<div style="color: #A8A8A8">{{ voiceSampleNote }}</div>
-</div>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><span style="font-weight: 700">access key</span><a href="enter.html" class="bb-btn" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 2ch; border: 1px solid #FFFFFF; text-decoration: none">change key</a></div>
 </section>
 </sc-if>
 
 <sc-if value="{{ panelTodo }}" hint-placeholder-val="{{ false }}">
-<section aria-label="to do" class="bb-pad" style="position: relative; z-index: 7; display: flex; flex-direction: column; gap: 12px; padding: 20px 32px; border-bottom: 2px solid #FFFFFF; background: #000000">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><h2 style="margin: 0; font-size: 20px">to do</h2><span style="color: #A8A8A8">{{ todoLeft }}</span>
-<button type="button" class="bb-btn" onClick="{{ closePanels }}" style="margin-left: auto; min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">close</button></div>
-<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; max-width: 900px">
-<label for="bb-todo-in" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">add something to do</label>
-<input id="bb-todo-in" class="bb-in" type="text" maxlength="140" value="{{ todoText }}" onInput="{{ onTodoText }}" onKeyDown="{{ onTodoKey }}" placeholder="add an assignment, then enter" style="flex: 1 1 30ch; min-height: 44px; box-sizing: border-box; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">
-<button type="button" class="bb-btn" onClick="{{ addTodo }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">add</button>
+<section aria-label="to do" class="bb-pad bb-page" style="position: relative; z-index: 6; flex: 1; box-sizing: border-box; width: 100%; max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; padding: 56px 40px 72px">
+<div class="bb-rise" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px">
+<div style="flex: 1 1 30ch; min-width: 0">
+<div style="color: #BDBDBD">&gt; what's still on your plate</div>
+<h1 style="margin: 4px 0 10px; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.05; font-weight: 700">to do</h1>
+<div style="color: #BDBDBD; max-width: 68ch">a plain list for the things you haven't fed him yet. it stays on this computer. <span style='color: #FFFFFF; font-weight: 700'>{{ todoLeft }}</span></div>
 </div>
-<sc-if value="{{ noTodos }}" hint-placeholder-val="{{ false }}"><div style="color: #A8A8A8">nothing to do yet. type one above.</div></sc-if>
-<div style="display: flex; flex-direction: column; max-width: 900px">
+</div>
+<div style="display: flex; align-items: stretch; border: 2px solid #FFFFFF; background: #000000; box-shadow: 8px 8px 0 #6E6E6E">
+<label for="bb-todo-in" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">add something to do</label>
+<input id="bb-todo-in" class="bb-in" type="text" maxlength="140" value="{{ todoText }}" onInput="{{ onTodoText }}" onKeyDown="{{ onTodoKey }}" placeholder="type an assignment, then press enter" style="flex: 1; min-width: 0; min-height: 60px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; font-size: 18px">
+<button type="button" class="bb-inv" onClick="{{ addTodo }}" style="min-height: 60px; padding: 0 3ch; background: #FFFFFF; color: #000000; border: 0; border-left: 2px solid #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">add</button>
+</div>
+<sc-if value="{{ noTodos }}" hint-placeholder-val="{{ false }}"><div style="padding: 28px 2ch; border: 1px dashed #6E6E6E; color: #BDBDBD; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px">nothing to do yet. type one above.</div></sc-if>
+<div style="display: flex; flex-direction: column">
 <sc-for list="{{ todos }}" as="t" hint-placeholder-count="3">
-<div class="bb-todo" style="display: flex; align-items: center; gap: 8px 12px; border-top: 1px solid #3A3A3A">
-<button type="button" class="bb-btn" aria-pressed="{{ t.pressed }}" onClick="{{ t.toggle }}" style="flex: 1 1 auto; min-height: 44px; padding: 0 1ch; text-align: left; background: #000000; color: {{ t.fg }}; border: 0; font: inherit; text-decoration: {{ t.strike }}">{{ t.box }} {{ t.text }}</button>
-<button type="button" class="bb-btn" aria-label="{{ t.dropAria }}" onClick="{{ t.drop }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">remove</button>
+<div class="bb-todo" style="display: flex; align-items: stretch; border-top: 1px solid #3A3A3A">
+<button type="button" class="bb-btn" aria-pressed="{{ t.pressed }}" onClick="{{ t.toggle }}" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 2ch; min-height: 56px; padding: 6px 1ch; text-align: left; background: #000000; color: {{ t.fg }}; border: 0; font: inherit; font-size: 18px; text-decoration: {{ t.strike }}; cursor: pointer; overflow-wrap: anywhere"><span style="flex: 0 0 auto; font-weight: 700; text-decoration: none; display: inline-block">{{ t.box }}</span> {{ t.text }}</button>
+<button type="button" class="bb-btn" aria-label="{{ t.dropAria }}" onClick="{{ t.drop }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #A8A8A8; border: 0; font: inherit; text-decoration: underline; cursor: pointer">remove</button>
 </div>
 </sc-for>
 </div>
-<sc-if value="{{ todoHasDone }}" hint-placeholder-val="{{ false }}"><div><button type="button" class="bb-btn" onClick="{{ clearDone }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #FFFFFF; border: 0; font: inherit; text-decoration: underline">clear the done ones</button></div></sc-if>
+<sc-if value="{{ todoHasDone }}" hint-placeholder-val="{{ false }}"><div><button type="button" class="bb-btn" onClick="{{ clearDone }}" style="min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit; cursor: pointer">clear the done ones</button></div></sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{ panelClasses }}" hint-placeholder-val="{{ false }}">
+<section aria-label="my classes" class="bb-pad bb-page" style="position: relative; z-index: 6; flex: 1; box-sizing: border-box; width: 100%; max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; padding: 56px 40px 72px">
+<div class="bb-rise" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px">
+<div style="flex: 1 1 30ch; min-width: 0">
+<div style="color: #BDBDBD">&gt; how each teacher wants it</div>
+<h1 style="margin: 4px 0 10px; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.05; font-weight: 700">my classes</h1>
+<div style="color: #BDBDBD; max-width: 68ch">one card per class. write how that teacher wants the work done, one rule per line, and badgerbox follows it on every assignment from that class. saved as you type.</div>
+</div><button type="button" id="bb-add-class" class="bb-inv" onClick="{{ addClass }}" style="min-height: 48px; padding: 0 2.5ch; background: #FFFFFF; color: #000000; border: 2px solid #FFFFFF; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 5px 5px 0 #6E6E6E">+ add a class</button>
+</div>
+<sc-if value="{{ noClasses }}" hint-placeholder-val="{{ false }}"><div style="padding: 28px 2ch; border: 1px dashed #6E6E6E; color: #BDBDBD; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px">no classes yet. add one, or sync classroom and they show up on their own.</div></sc-if>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 24px">
+<sc-for list="{{ classes }}" as="c" hint-placeholder-count="2">
+<div class="bb-class" style="display: flex; flex-direction: column; gap: 12px; padding: 16px 2ch; border: 2px solid #FFFFFF; background: #000000; box-shadow: 8px 8px 0 #6E6E6E">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="{{ c.nameId }}" style="color: #A8A8A8; font-size: 13px">class</label>
+<input id="{{ c.nameId }}" class="bb-in" type="text" maxlength="80" value="{{ c.name }}" onInput="{{ c.onName }}" placeholder="10th grade chemistry" style="box-sizing: border-box; width: 100%; padding: 10px 1.5ch; background: #000000; color: #FFFFFF; border: 2px solid #FFFFFF; font: inherit; border-width: 0 0 2px 0; padding: 4px 0; font-size: 20px; font-weight: 700">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="{{ c.rulesId }}" style="color: #A8A8A8; font-size: 13px">how they want it done, one rule per line</label>
+<textarea id="{{ c.rulesId }}" class="bb-in" rows="4" value="{{ c.rules }}" onInput="{{ c.onRules }}" placeholder="show units on every step&#10;round to 3 significant figures" style="box-sizing: border-box; width: 100%; padding: 10px 1.5ch; background: #000000; color: #FFFFFF; border: 2px solid #FFFFFF; font: inherit; border: 1px solid #6E6E6E; resize: vertical"></textarea>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px">
+<span style="color: #8F8F8F; font-size: 13px"><sc-if value="{{ c.fromCr }}" hint-placeholder-val="{{ false }}">{{ c.crNote }}</sc-if></span>
+<button type="button" class="bb-btn" onClick="{{ c.remove }}" style="min-height: 44px; padding: 0 1ch; background: #000000; color: #A8A8A8; border: 0; font: inherit; text-decoration: underline; cursor: pointer">remove</button>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ panelSettings }}" hint-placeholder-val="{{ false }}">
+<section aria-label="settings" class="bb-pad bb-page" style="position: relative; z-index: 6; flex: 1; box-sizing: border-box; width: 100%; max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; padding: 56px 40px 72px">
+<div class="bb-rise" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px">
+<div style="flex: 1 1 30ch; min-width: 0">
+<div style="color: #BDBDBD">&gt; set it up once</div>
+<h1 style="margin: 4px 0 10px; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.05; font-weight: 700">settings</h1>
+<div style="color: #BDBDBD; max-width: 68ch">these apply to everything you run. they're saved on this computer.</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 20px 2ch; border: 2px solid #FFFFFF; background: #000000; box-shadow: 8px 8px 0 #6E6E6E">
+<div style="font-weight: 700; font-size: 20px">your grade</div>
+<div style="color: #BDBDBD; max-width: 68ch">badgerbox writes at this level: how long the answers are and which words it uses.</div>
+<div role="radiogroup" aria-label="your grade level" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ grades }}" as="g" hint-placeholder-count="8">
+<button type="button" role="radio" class="bb-btn" aria-checked="{{ g.onAttr }}" onClick="{{ g.pick }}" style="min-height: 44px; min-width: 6ch; padding: 0 1.5ch; background: {{ g.bg }}; color: {{ g.fg }}; border: 1px solid {{ g.line }}; font: inherit; font-weight: {{ g.weight }}; cursor: pointer">{{ g.label }}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 20px 2ch; border: 2px solid #FFFFFF; background: #000000; box-shadow: 8px 8px 0 #6E6E6E">
+<label for="bb-voice-sample" style="font-weight: 700; font-size: 20px">your writing sample</label>
+<div style="color: #BDBDBD; max-width: 68ch">paste a paragraph or two you wrote yourself. when "my voice" is on, writing answers are matched to how you write.</div>
+<textarea id="bb-voice-sample" class="bb-in" rows="8" value="{{ voiceSample }}" onInput="{{ onVoiceSample }}" placeholder="something you wrote for class" style="box-sizing: border-box; width: 100%; padding: 10px 1.5ch; background: #000000; color: #FFFFFF; border: 2px solid #FFFFFF; font: inherit; border: 1px solid #6E6E6E; resize: vertical"></textarea>
+<div style="color: #8F8F8F; font-size: 13px">{{ voiceSampleNote }}</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 20px 2ch; border: 2px solid #FFFFFF; background: #000000; box-shadow: 8px 8px 0 #6E6E6E">
+<div style="flex: 1 1 30ch"><div style="font-weight: 700; font-size: 20px">access key</div><div style="color: #BDBDBD">the key this browser uses to run assignments.</div></div>
+<a href="enter.html" class="bb-btn" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit; cursor: pointer; text-decoration: none">change key</a>
+</div>
 </section>
 </sc-if>
 
 <sc-if value="{{ panelExt }}" hint-placeholder-val="{{ false }}">
-<section aria-label="the extension" class="bb-pad" style="position: relative; z-index: 7; display: flex; flex-direction: column; gap: 12px; padding: 20px 32px; border-bottom: 2px solid #FFFFFF; background: #000000">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px"><h2 style="margin: 0; font-size: 20px">the badgerbox extension</h2>
-<button type="button" class="bb-btn" onClick="{{ closePanels }}" style="margin-left: auto; min-height: 44px; padding: 0 2ch; background: #000000; color: #FFFFFF; border: 1px solid #FFFFFF; font: inherit">close</button></div>
-<div style="color: #BDBDBD; max-width: 72ch">open an assignment on google classroom, or a youtube video, click the badger, and it sends the assignment, its files and the transcript here in one go.</div>
-<ol style="margin: 0; padding-left: 3ch; display: flex; flex-direction: column; gap: 4px; max-width: 72ch">
-<li>open your browser's extensions page: opera://extensions, or chrome://extensions in chrome.</li>
-<li>turn on developer mode.</li>
-<li>press "load unpacked" and pick the <span style="font-weight: 700">extension</span> folder inside your badgerbox folder.</li>
-<li>pin the badger, then click it on an assignment page.</li>
-</ol>
+<section aria-label="the extension" class="bb-pad bb-page" style="position: relative; z-index: 6; flex: 1; box-sizing: border-box; width: 100%; max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; padding: 56px 40px 72px">
+<div class="bb-rise" style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px">
+<div style="flex: 1 1 30ch; min-width: 0">
+<div style="color: #BDBDBD">&gt; the best part</div>
+<h1 style="margin: 4px 0 10px; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.05; font-weight: 700">the extension</h1>
+<div style="color: #BDBDBD; max-width: 68ch">it reads your google classroom for you: your whole to-do list, each assignment's files, the teacher's instructions and the transcript of any youtube video on it. nothing is ever turned in or changed in classroom.</div>
+</div>
+</div>
+<div id="bb-ext-status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 20px 2ch; border: 2px solid #FFFFFF; background: #000000; box-shadow: 8px 8px 0 #6E6E6E">
+<div style="flex: 1 1 30ch"><div style="font-size: 20px; font-weight: 700">{{ extStatus }}</div><div style="color: #BDBDBD">{{ extStatusNote }}</div></div>
+<sc-if value="{{ extOn }}" hint-placeholder-val="{{ false }}"><button type="button" class="bb-inv" onClick="{{ pickCr }}" style="min-height: 48px; padding: 0 2.5ch; background: #FFFFFF; color: #000000; border: 2px solid #FFFFFF; font: inherit; font-weight: 700; cursor: pointer; box-shadow: 5px 5px 0 #6E6E6E">open your classroom &gt;&gt;</button></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 20px; font-weight: 700; margin-bottom: 8px">{{ extStepsTitle }}</div>
+<sc-for list="{{ extSteps }}" as="e" hint-placeholder-count="4">
+<div style="display: flex; align-items: flex-start; gap: 2ch; padding: 14px 0; border-top: 1px solid #3A3A3A"><span style="flex: 0 0 auto; min-width: 3ch; padding: 0 6px; background: #FFFFFF; color: #000000; font-size: 18px; font-weight: 700; text-align: center; box-shadow: 3px 3px 0 #6E6E6E">{{ e.n }}</span><div style="min-width: 0"><div style="font-weight: 700">{{ e.title }}</div><div style="color: #BDBDBD; overflow-wrap: anywhere">{{ e.text }}</div></div></div>
+</sc-for>
+</div>
 </section>
 </sc-if>
 
+<sc-if value="{{ showMain }}" hint-placeholder-val="{{ true }}">
 <main class="bb-pad" style="position: relative; flex: 1; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-evenly; gap: 32px 56px; padding: 32px 32px 48px">
 
 <pre role="img" aria-label="{{ badgerLabel }}" data-mood="{{ badgerMood }}" style="flex: 0 1 auto; margin: 18.9em 0; max-width: 100%; transform: scaleY(1.9); transition: translate 0.1s ease-out; transform-origin: center; opacity: {{ badgerOpacity }}; font-family: Cousine, 'DejaVu Sans Mono', monospace; font-size: clamp(5px, 0.76vw, 11px); line-height: 1; font-weight: 700; color: {{ badgerColor }}; text-shadow: {{ badgerGlow }}">{{ badgerArt }}</pre>
@@ -348,6 +389,7 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 </sc-if>
 </div>
 </main>
+</sc-if>
 </div>
 </template>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
@@ -968,6 +1010,11 @@ return {
     return { key: g, label: g === 'college' ? 'college' : g + 'th', onAttr: on ? 'true' : 'false', bg: on ? '#FFFFFF' : '#000000', fg: on ? '#000000' : '#FFFFFF', line: on ? '#FFFFFF' : '#6E6E6E', weight: on ? 700 : 400,
       pick: () => this.saveSettings({ grade: on ? '' : g }) }; }),
   gradeNote: this.settings().grade ? 'answers are written at this level, on everything you run. tap it again to turn it off.' : 'pick one and badgerbox writes at your level: how long, which words.',
+  showMain: ['past', 'todo', 'classes', 'settings', 'ext'].indexOf(panel) === -1,
+  extStatus: extOn ? 'the extension is on' : "the extension isn't on in this browser yet",
+  extStatusNote: extOn ? 'version ' + (document.documentElement.dataset.bbExt || '') + '. your classroom is one click away.' : 'it takes about two minutes to add. the steps are below.',
+  extStepsTitle: extOn ? 'if you ever need to add it again' : 'add it in four steps',
+  extSteps: [['open your extensions page', 'type opera://extensions, brave://extensions or chrome://extensions in the address bar.'], ['turn on developer mode', 'it is a switch in the top corner of that page.'], ['load the folder', 'press "load unpacked" and pick the extension folder inside your badgerbox folder.'], ['refresh this page', 'then open the classroom tab and press sync now. after an update to the extension, press reload on it and refresh here.']].map((x, i) => ({ n: i + 1, title: x[0], text: x[1] })),
   showInput: stage === 'input' && panel !== 'inbox',
   showInboxBox: stage === 'input' && panel === 'inbox',
   showBoxTabs: stage === 'input',
