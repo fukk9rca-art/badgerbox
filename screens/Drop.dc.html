@@ -155,7 +155,7 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 </div>
 <div style="display: flex; flex-direction: column; gap: 12px; padding: 20px 2ch; border: 2px solid #FFFFFF; background: #000000; box-shadow: 8px 8px 0 #6E6E6E">
 <div style="font-weight: 700; font-size: 20px">skill level</div>
-<div style="color: #BDBDBD; max-width: 68ch">badgerbox writes at this skill level; matches your own work.</div>
+<div style="color: #BDBDBD; max-width: 68ch">badgerbox writes at this level: how long the answers are and which words it uses.</div>
 <div role="radiogroup" aria-label="skill level" style="display: flex; flex-wrap: wrap; gap: 8px">
 <sc-for list="{{ grades }}" as="g" hint-placeholder-count="8">
 <button type="button" role="radio" class="bb-btn" aria-checked="{{ g.onAttr }}" onClick="{{ g.pick }}" style="min-height: 44px; min-width: 6ch; padding: 0 1.5ch; background: {{ g.bg }}; color: {{ g.fg }}; border: 1px solid {{ g.line }}; font: inherit; font-weight: {{ g.weight }}; cursor: pointer">{{ g.label }}</button>
@@ -998,7 +998,7 @@ return {
   grades: ['6', '7', '8', '9', '10', '11', '12', 'college'].map((g) => { const on = String(this.settings().grade || '') === g;
     return { key: g, label: g === 'college' ? 'college' : g + 'th', onAttr: on ? 'true' : 'false', bg: on ? '#FFFFFF' : '#000000', fg: on ? '#000000' : '#FFFFFF', line: on ? '#FFFFFF' : '#6E6E6E', weight: on ? 700 : 400,
       pick: () => this.saveSettings({ grade: on ? '' : g }) }; }),
-  gradeNote: 'badgerbox writes at this skill level; matches your own work.',
+  gradeNote: this.settings().grade ? 'answers are written at this level, on everything you run. tap it again to turn it off.' : 'badgerbox writes at this skill level; matches your own work.',
   showMain: ['past', 'todo', 'classes', 'settings', 'ext'].indexOf(panel) === -1,
   extStatus: extOn ? 'the extension is on' : "the extension isn't on in this browser yet",
   extStatusNote: extOn ? 'version ' + (document.documentElement.dataset.bbExt || '') + '. your classroom is one click away.' : 'it takes about two minutes to add. the steps are below.',
