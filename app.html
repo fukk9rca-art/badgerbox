@@ -1009,7 +1009,7 @@ return {
   grades: ['6', '7', '8', '9', '10', '11', '12', 'college'].map((g) => { const on = String(this.settings().grade || '') === g;
     return { key: g, label: g === 'college' ? 'college' : g + 'th', onAttr: on ? 'true' : 'false', bg: on ? '#FFFFFF' : '#000000', fg: on ? '#000000' : '#FFFFFF', line: on ? '#FFFFFF' : '#6E6E6E', weight: on ? 700 : 400,
       pick: () => this.saveSettings({ grade: on ? '' : g }) }; }),
-  gradeNote: this.settings().grade ? 'answers are written at this level, on everything you run. tap it again to turn it off.' : 'pick one and badgerbox writes at your level: how long, which words.',
+  gradeNote: this.settings().grade ? 'answers are written at this level, on everything you run. tap it again to turn it off.' : 'badgerbox writes at this skill level; matches your own work.',
   showMain: ['past', 'todo', 'classes', 'settings', 'ext'].indexOf(panel) === -1,
   extStatus: extOn ? 'the extension is on' : "the extension isn't on in this browser yet",
   extStatusNote: extOn ? 'version ' + (document.documentElement.dataset.bbExt || '') + '. your classroom is one click away.' : 'it takes about two minutes to add. the steps are below.',
