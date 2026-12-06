@@ -9,7 +9,7 @@
 // one again a different way and compares. Answers that don't match get flagged.
 import { useKey, refund, charge, costOf } from './_lib/keys.js';
 import { skillText, voiceOff, voiceOn } from './_lib/skills.js';
-import { MODEL, hasKey, callJson, fileBlock, classText, readBody } from './_lib/claude.js';
+import { MODEL, hasKey, callJson, fileBlock, classText, readBody, modelFor, gradeText, gradeOf } from './_lib/claude.js';
 
 const SOLVE_SYSTEM = `You are badgerbox, a homework walkthrough tool for high school and college students.
 You get an assignment as text, photos, a PDF, or any mix. Find every separate question in it, keep the
@@ -102,6 +102,7 @@ export default async function handler(req, res) {
     fileLines.length ? 'The files:\n' + fileLines.join('\n') : '',
     body.more ? 'Other work from this student was already completed. Only answer the questions in the files marked ASSIGNMENT.' : '',
     classText(body.cls),
+    gradeText(body.grade),
     (!body.cls && Array.isArray(body.classes) && body.classes.length) ? 'The student\'s saved classes. If this assignment belongs to one of them, work it the way that class wants:\n' + body.classes.slice(0, 12).map((c) => '- ' + String((c && c.name) || '').slice(0, 80) + ((c && Array.isArray(c.rules) && c.rules.filter(Boolean).length) ? ': ' + c.rules.filter(Boolean).map((r) => String(r).slice(0, 300)).join('; ') : '')).join('\n') : '',
     one ? [
       'ONE QUESTION IS BEING DONE AGAIN. The whole assignment is attached above only so you can understand it. Do not answer the other questions.',
@@ -118,12 +119,13 @@ export default async function handler(req, res) {
     body.context ? 'Context that came with the assignment (a teacher\'s instructions, a video transcript). Use it; the questions may be about it:\n' + String(body.context).slice(0, 60000) : ''
   ].filter(Boolean).join('\n\n');
 
+  const runModel = modelFor(body.grade);
   try {
     const solved = await callJson({
       system: SOLVE_SYSTEM + skillText(body.tab, voiceOff(body), voiceOn(body)),
       content: blocks.concat([{ type: 'text', text: brief }]),
       maxTokens: 16000,
-      meter
+      meter, model: runModel
     });
     const qs = (Array.isArray(solved.questions) ? solved.questions : []).slice(0, one ? 1 : 200);
     if (!qs.length) { giveBack(); res.status(200).json({ source: 'error', kind: 'empty', refunded: true, error: 'I couldn\'t find any questions in that. try a closer screenshot of the questions, or type them out.' }); return; }
@@ -134,7 +136,7 @@ export default async function handler(req, res) {
       const checked = await callJson({
         system: CHECK_SYSTEM,
         content: [{ type: 'text', text: classText(body.cls) + '\n\n' + list }],
-        maxTokens: 6000,
+        maxTokens: 6000, model: runModel,
         meter
       });
       checks = Array.isArray(checked.checks) ? checked.checks : [];
@@ -175,7 +177,7 @@ export default async function handler(req, res) {
       subject: solved.subject || body.tab || 'homework',
       level: solved.level || 'medium',
       title: solved.title || '',
-      modelLabel: MODEL,
+      modelLabel: runModel, grade: gradeOf(body.grade),
       limit: { used: gate.limit.used + extra, limit: gate.limit.limit, kind: 'run' },
       questions
     });

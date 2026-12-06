@@ -20,11 +20,13 @@
   function layout(items, asp, fillScale) {
     var fs = fillScale || 1;
     if (!items || !items.length) return [];
-    var boxes = items.map(function (x) {
+    // cap = the largest letter size allowed for answers badgerbox placed (ones you dragged keep their own size)
+    var build = function (cap) { return items.map(function (x) {
       var pl = x.pl, byUser = !!x.byUser;
       var lines = String(x.text).split('\n');
       var longest = lines.reduce(function (m, l) { return Math.max(m, l.length); }, 1);
       var em = EM0 * fs * (Number(pl.s) || 1);
+      if (!byUser) em = Math.min(em, cap);
       if (!byUser && Number(pl.h) > 0) {
         // in a blank that was found on the page: size the writing to the blank and sit it on the line
         var bw = Number(pl.w), bh = Number(pl.h), pad = Math.min(0.006, bw * 0.04);
@@ -42,7 +44,13 @@
       if (px + w > 0.98) { if (!byUser) px = Math.max(0.02, 0.98 - w); w = Math.max(0.15, 0.98 - px); }
       var r2 = lines.reduce(function (n, l) { return n + Math.max(1, Math.ceil((l.length * charW) / Math.max(0.05, w - em * 0.5))); }, 0);
       return { x: x, fixed: byUser, px: px, py: Math.min(0.97, Math.max(0.005, Number(pl.y) || 0)), w: w, h: r2 * lineH, em: em, lineH: lineH };
-    });
+    }); };
+    // One size for the whole page: work out what each answer would get on its own, then give every answer the
+    // smallest of those, so a short answer isn't huge beside a long one. It never goes below the smallest
+    // readable size; an answer that still doesn't fit wraps onto more lines.
+    var first = build(Infinity);
+    var own = first.filter(function (b) { return !b.x.byUser; }).map(function (b) { return b.em; });
+    var boxes = own.length > 1 ? build(Math.max(EM_MIN * fs, Math.min.apply(null, own))) : first;
     var hits = function (a, b) { return a.px < b.px + b.w && b.px < a.px + a.w && a.py < b.py + b.h + a.lineH * 0.15 && b.py < a.py + a.h + a.lineH * 0.15; };
     var done = boxes.filter(function (b) { return b.fixed; });
     boxes.filter(function (b) { return !b.fixed; }).sort(function (a, b) { return a.py - b.py || a.px - b.px; }).forEach(function (b) {
