@@ -96,20 +96,19 @@ export async function callModel({ system, content, maxTokens = 8000, full = fals
     if (/fix broken JSON/.test(system)) t = (content[0].text || '').replace('from "both" sides', 'from both sides');
     return full ? { text: t, cut: false } : t;
   }
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+  const body = JSON.stringify({ model: model || MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content }] });
+  // Keys go in the Authorization header. Older keys also work in the legacy x-api-key header, so if the first
+  // way is refused as a bad key, try the other once. A key that covers a whole organization also has to name a
+  // workspace: put its ID in ANTHROPIC_WORKSPACE_ID in the .env file.
+  const send = (legacy) => fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': process.env.ANTHROPIC_API_KEY,
-      'anthropic-version': '2023-06-01'
-    },
-    body: JSON.stringify({
-      model: model || MODEL,
-      max_tokens: maxTokens,
-      system,
-      messages: [{ role: 'user', content }]
-    })
+    headers: Object.assign({ 'content-type': 'application/json', 'anthropic-version': '2023-06-01' },
+      legacy ? { 'x-api-key': process.env.ANTHROPIC_API_KEY } : { authorization: 'Bearer ' + process.env.ANTHROPIC_API_KEY },
+      process.env.ANTHROPIC_WORKSPACE_ID ? { 'anthropic-workspace-id': process.env.ANTHROPIC_WORKSPACE_ID } : {}),
+    body
   });
+  let res = await send(globalThis.bbKeyLegacy === true);
+  if (res.status === 401) { const other = await send(globalThis.bbKeyLegacy !== true); if (other.ok) { globalThis.bbKeyLegacy = globalThis.bbKeyLegacy !== true; } if (other.status !== 401) res = other; }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = (data && data.error && data.error.message) || ('model request failed (' + res.status + ')');
