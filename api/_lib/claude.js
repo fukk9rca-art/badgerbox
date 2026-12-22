@@ -100,15 +100,26 @@ export async function callModel({ system, content, maxTokens = 8000, full = fals
   // Keys go in the Authorization header. Older keys also work in the legacy x-api-key header, so if the first
   // way is refused as a bad key, try the other once. A key that covers a whole organization also has to name a
   // workspace: put its ID in ANTHROPIC_WORKSPACE_ID in the .env file.
-  const send = (legacy) => fetch('https://api.anthropic.com/v1/messages', {
+  // Four ways to present the key: the Authorization header or the legacy x-api-key header, with the API version
+  // badgerbox was written for or the current one. Start with the way that worked last time (the server's startup
+  // check sets it); on a bad-key answer, walk the rest once and remember the first that works.
+  const WAYS = [[false, '2023-06-01'], [true, '2023-06-01'], [false, '2026-10-21'], [true, '2026-10-21']];
+  const send = (way) => fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
-    headers: Object.assign({ 'content-type': 'application/json', 'anthropic-version': '2023-06-01' },
-      legacy ? { 'x-api-key': process.env.ANTHROPIC_API_KEY } : { authorization: 'Bearer ' + process.env.ANTHROPIC_API_KEY },
+    headers: Object.assign({ 'content-type': 'application/json', 'anthropic-version': way[1] },
+      way[0] ? { 'x-api-key': process.env.ANTHROPIC_API_KEY } : { authorization: 'Bearer ' + process.env.ANTHROPIC_API_KEY },
       process.env.ANTHROPIC_WORKSPACE_ID ? { 'anthropic-workspace-id': process.env.ANTHROPIC_WORKSPACE_ID } : {}),
     body
   });
-  let res = await send(globalThis.bbKeyLegacy === true);
-  if (res.status === 401) { const other = await send(globalThis.bbKeyLegacy !== true); if (other.ok) { globalThis.bbKeyLegacy = globalThis.bbKeyLegacy !== true; } if (other.status !== 401) res = other; }
+  const first = Number(process.env.BADGERBOX_KEY_WAY || globalThis.bbKeyWay || 0) || 0;
+  let res = await send(WAYS[first] || WAYS[0]);
+  if (res.status === 401) {
+    for (let i = 0; i < WAYS.length; i++) {
+      if (i === first) continue;
+      const other = await send(WAYS[i]);
+      if (other.status !== 401) { res = other; if (other.ok) globalThis.bbKeyWay = i; break; }
+    }
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = (data && data.error && data.error.message) || ('model request failed (' + res.status + ')');

@@ -125,12 +125,17 @@ server.listen(PORT, HOST, () => {
     console.log('  key: starts ' + key.slice(0, 10) + '..., ends ...' + key.slice(-4) + ', ' + key.length + ' characters, from ' + (globalThis.bbKeyFrom || 'Windows environment variables (not .env)'));
     if (globalThis.bbKeyNote) console.log('  note: ' + globalThis.bbKeyNote);
     const ws = process.env.ANTHROPIC_WORKSPACE_ID ? { 'anthropic-workspace-id': process.env.ANTHROPIC_WORKSPACE_ID } : {};
-    const ask = (legacy) => fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
-      headers: Object.assign({ 'content-type': 'application/json', 'anthropic-version': '2023-06-01' }, legacy ? { 'x-api-key': key } : { authorization: 'Bearer ' + key }, ws),
+    const WAYS = [[false, '2023-06-01'], [true, '2023-06-01'], [false, '2026-10-21'], [true, '2026-10-21']];
+    const ask = (i) => fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+      headers: Object.assign({ 'content-type': 'application/json', 'anthropic-version': WAYS[i][1] }, WAYS[i][0] ? { 'x-api-key': key } : { authorization: 'Bearer ' + key }, ws),
       body: JSON.stringify({ model: process.env.BADGERBOX_MODEL_LOW || 'claude-haiku-5-5', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }) })
-      .then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, why: (j.error && j.error.message) || '' })));
-    // a one-word test message, sent the new way and, if that is refused as a bad key, the old way
-    ask(false).then((a) => (a.ok || a.status !== 401) ? a : ask(true).then((b) => (b.ok || b.status !== 401) ? b : a)).then((r) => {
+      .then((r) => r.json().catch(() => ({})).then((j) => ({ i: i, ok: r.ok, status: r.status, why: (j.error && j.error.message) || '', type: (j.error && j.error.type) || '', req: r.headers.get('request-id') || '' })));
+    // a one-word test message, sent each of the four ways until one is not refused as a bad key
+    const walk = (i, firstBad) => ask(i).then((r) => (r.ok || r.status !== 401 || i === WAYS.length - 1) ? (r.status === 401 ? (firstBad || r) : r) : walk(i + 1, firstBad || r));
+    walk(0, null).then((r) => {
+      if (r.ok) process.env.BADGERBOX_KEY_WAY = String(r.i);
+      if (r.ok && r.i) console.log('  (this key is accepted with ' + (WAYS[r.i][0] ? 'the x-api-key header' : 'the Authorization header') + ', API version ' + WAYS[r.i][1] + ')');
+      if (!r.ok && r.req) console.log('  request id: ' + r.req + (r.type ? ' (' + r.type + ')' : ''));
       if (r.ok) { console.log('  key check: OK. Anthropic accepts this key.'); return; }
       console.log('  key check: FAILED (' + r.status + '). Anthropic says: ' + (r.why || 'no reason given'));
       if (r.status === 401) console.log('  that means the key itself is refused: it was deleted, disabled, expired, or not copied whole. make a new one on the API keys page and paste all of it.');
