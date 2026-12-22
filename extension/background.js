@@ -254,6 +254,13 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     deliver(p.home, { files: p.files, text: p.text, context: p.context || [] }).then(() => respond({ ok: true }), (err) => respond({ ok: false, error: String(err && err.message || err) }));
     return true;
   }
+  // the words of one YouTube video, for a link pasted into the badgerbox box
+  if (msg.bbVideo) {
+    const vid = String(msg.bbVideo.id || '');
+    if (!/^[\w-]{11}$/.test(vid)) { respond({ ok: false, error: 'that is not a YouTube link' }); return; }
+    transcript(vid).then((t) => respond({ ok: true, title: t.title, channel: t.channel, seconds: t.seconds, auto: !!t.auto, text: String(t.text).slice(0, 60000) }), (err) => respond({ ok: false, error: String(err && err.message || err) }));
+    return true;
+  }
   if (msg.bbHello) { respond({ ok: true, version: chrome.runtime.getManifest().version }); return; }
   if (msg.bbSync) {
     (async () => {
