@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const KEYS_FILE = fileURLToPath(new URL('../../keys.json', import.meta.url));
 const USAGE_FILE = fileURLToPath(new URL('../../usage.json', import.meta.url));
+const UNLIMITED = 1e9;
 const DEFAULT_KEYS = { '8008': { name: 'test key', runsPerDay: 20 } };
 let memory = null;
 
@@ -70,9 +71,11 @@ export function keyInfo(key, req) {
   if (remote && guessLocked(who)) return null;
   const entry = Object.prototype.hasOwnProperty.call(loadKeys(), key) ? loadKeys()[key] : null;
   if (!key || !entry || (remote && weakKey(key))) { if (remote && key) noteBad(who); return null; }
-  const runsPerDay = Math.max(0, Number(entry.runsPerDay) || 0);
+  // "runsPerDay": "unlimited" in keys.json means no daily limit for that key
+  const unlimited = String(entry.runsPerDay).toLowerCase() === 'unlimited';
+  const runsPerDay = unlimited ? UNLIMITED : Math.max(0, Number(entry.runsPerDay) || 0);
   const day = ((readUsage()[today()] || {})[key]) || {};
-  return { name: entry.name || '', runsPerDay, asksPerDay: runsPerDay * 10, runs: day.runs || 0, asks: day.asks || 0 };
+  return { name: entry.name || '', unlimited, runsPerDay, asksPerDay: runsPerDay * 10, runs: day.runs || 0, asks: day.asks || 0 };
 }
 
 // Add n to today's count for this key (n can be negative to give some back). Returns the new count.
@@ -104,7 +107,7 @@ export function useKey(req, kind, n) {
     return { ok: false, error: 'this one needs ' + cost + ' runs and you have ' + (limit - used) + ' left today. split it into smaller parts, or wait until midnight.' };
   }
   const now = bump(key, kind, cost);
-  return { ok: true, cost, limit: { used: now, limit, kind } };
+  return { ok: true, cost, limit: { used: now, limit: info.unlimited ? 'unlimited' : limit, kind } };
 }
 
 // Give back runs that were charged for work that never came back (an error, or nothing to answer).
