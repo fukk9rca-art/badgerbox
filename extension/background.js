@@ -238,9 +238,12 @@ async function fetchOne(url) {
   if (info) info.dbg = { tries: tries };
   const files = [], failed = [], context = [];
   await Promise.all((info.links || []).slice(0, 6).map((l) => grab(l, info.au).then((f) => files.push(f), (err) => failed.push({ name: l.label || 'attached file', note: err.message }))));
-  await Promise.all((info.videos || []).slice(0, 4).map((v) => transcript(v.id).then((t) => context.push({
+  // times the teacher's instructions name ("at 2:35"), so the pictures around them come through sharp
+  const times = []; String(info.text || '').replace(/\b(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\b/g, (m, h, mm, ss) => { times.push((Number(h) || 0) * 3600 + Number(mm) * 60 + Number(ss)); return m; });
+  await Promise.all((info.videos || []).slice(0, 4).map((v) => watch(v.id, times.slice(0, 3)).then((t) => context.push({
     name: 'video: ' + t.title,
-    text: ('YouTube video "' + t.title + '"' + (t.channel ? ' by ' + t.channel : '') + ' (https://youtu.be/' + v.id + '). Transcript of what is said' + (t.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + t.text).slice(0, 30000)
+    frames: t.frames,
+    text: ('YouTube video "' + t.title + '"' + (t.channel ? ' by ' + t.channel : '') + ' (https://youtu.be/' + v.id + '). ' + (t.text ? 'Transcript of what is said' + (t.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + t.text : 'It has no captions, so there is no transcript; only the pictures of it are attached.')).slice(0, 30000)
   }), (err) => failed.push({ name: 'video: ' + (v.label || v.id), note: err.message }))));
   return { title: String(info.title || '').replace(/\s*[-|]\s*Google Classroom\s*$/i, ''), text: info.text || '', files: files, failed: failed, context: context, links: (info.other || []).slice(0, 8), dbg: info.dbg || null };
 }
@@ -254,11 +257,11 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     deliver(p.home, { files: p.files, text: p.text, context: p.context || [] }).then(() => respond({ ok: true }), (err) => respond({ ok: false, error: String(err && err.message || err) }));
     return true;
   }
-  // the words of one YouTube video, for a link pasted into the badgerbox box
+  // the words and pictures of one YouTube video, for a link pasted into the badgerbox box
   if (msg.bbVideo) {
     const vid = String(msg.bbVideo.id || '');
     if (!/^[\w-]{11}$/.test(vid)) { respond({ ok: false, error: 'that is not a YouTube link' }); return; }
-    transcript(vid).then((t) => respond({ ok: true, title: t.title, channel: t.channel, seconds: t.seconds, auto: !!t.auto, text: String(t.text).slice(0, 60000) }), (err) => respond({ ok: false, error: String(err && err.message || err) }));
+    watch(vid, msg.bbVideo.times || []).then((t) => respond(Object.assign({ ok: true }, t)), (err) => respond({ ok: false, error: String(err && err.message || err) }));
     return true;
   }
   if (msg.bbHello) { respond({ ok: true, version: chrome.runtime.getManifest().version }); return; }
