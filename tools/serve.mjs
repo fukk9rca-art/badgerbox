@@ -124,10 +124,19 @@ server.listen(PORT, HOST, () => {
     // here in plain words and not as an error in the middle of a run
     console.log('  key: starts ' + key.slice(0, 10) + '..., ends ...' + key.slice(-4) + ', ' + key.length + ' characters, from ' + (globalThis.bbKeyFrom || 'Windows environment variables (not .env)'));
     if (globalThis.bbKeyNote) console.log('  note: ' + globalThis.bbKeyNote);
-    if (!/^sk-ant-api/.test(key)) console.log('  heads up: keys made on the API keys page of console.anthropic.com start with "sk-ant-api". this one does not, so it may be a different kind of key.');
-    fetch('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' } })
-      .then((r) => r.ok ? console.log('  key check: OK. Anthropic accepts this key.') : r.json().catch(() => ({})).then((j) => console.log('  key check: FAILED (' + r.status + '). Anthropic says: ' + ((j.error && j.error.message) || 'no reason given') + '.')))
-      .catch((err) => console.log('  key check: could not reach Anthropic (' + (err.message || err) + ').'));
+    const ws = process.env.ANTHROPIC_WORKSPACE_ID ? { 'anthropic-workspace-id': process.env.ANTHROPIC_WORKSPACE_ID } : {};
+    const ask = (legacy) => fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+      headers: Object.assign({ 'content-type': 'application/json', 'anthropic-version': '2023-06-01' }, legacy ? { 'x-api-key': key } : { authorization: 'Bearer ' + key }, ws),
+      body: JSON.stringify({ model: process.env.BADGERBOX_MODEL_LOW || 'claude-haiku-5-5', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }) })
+      .then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, why: (j.error && j.error.message) || '' })));
+    // a one-word test message, sent the new way and, if that is refused as a bad key, the old way
+    ask(false).then((a) => (a.ok || a.status !== 401) ? a : ask(true).then((b) => (b.ok || b.status !== 401) ? b : a)).then((r) => {
+      if (r.ok) { console.log('  key check: OK. Anthropic accepts this key.'); return; }
+      console.log('  key check: FAILED (' + r.status + '). Anthropic says: ' + (r.why || 'no reason given'));
+      if (r.status === 401) console.log('  that means the key itself is refused: it was deleted, disabled, expired, or not copied whole. make a new one on the API keys page and paste all of it.');
+      if (/workspace/i.test(r.why)) console.log('  this key covers your whole organization, so it needs a workspace. add a line ANTHROPIC_WORKSPACE_ID=wrkspc_... to .env (the ID is on the Workspaces page of the console), or make a key scoped to one workspace.');
+      if (r.status === 400 && /credit|balance|billing/i.test(r.why)) console.log('  the key is fine, but the account has no credits. add credits on the Billing page of the console.');
+    }).catch((err) => console.log('  key check: could not reach Anthropic (' + (err.message || err) + ').'));
   }
   console.log('leave this window open while you use badgerbox. close it to stop.');
   if (process.env.BADGERBOX_OPEN === '1') {
