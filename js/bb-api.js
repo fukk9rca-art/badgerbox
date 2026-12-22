@@ -43,6 +43,7 @@
       else if (/^data:application\/pdf/.test(url)) pages += share * Math.max(1, Math.round(url.length * 0.75 / 150000));
       else if (/^data:text\//.test(url)) pages += share * Math.max(1, Math.ceil(url.length * 0.75 / 2000));
     });
+    pages += Math.min(8, ((body && body.frames) || []).length) * 0.5;
     pages += String((body && body.text) || '').length / 2000;
     pages += String((body && body.context) || '').length / 4000;
     return Math.max(1, Math.ceil(pages / 2));

@@ -76,6 +76,14 @@ export default async function handler(req, res) {
 
   const body = readBody(req);
   const blocks = (body.files || []).map(fileBlock).filter(Boolean).slice(0, 20);
+  // pictures from a video (sheets of frames). They go after the assignment's own images, so image numbers for
+  // "place" still count the assignment's pages only.
+  const frameBlocks = [];
+  (Array.isArray(body.frames) ? body.frames : []).slice(0, 8).forEach((f) => {
+    const b = /^data:image\/(png|jpeg|webp);base64,/.test(String((f && f.url) || '')) ? fileBlock({ url: f.url }) : null;
+    if (b && b.type === 'image') { frameBlocks.push({ type: 'text', text: String(f.note || 'Frames from the video.').slice(0, 600) }); frameBlocks.push(b); }
+  });
+  if (frameBlocks.length) frameBlocks.unshift({ type: 'text', text: 'PICTURES FROM THE VIDEO. These are not pages of the assignment: never use them for "place", and do not count them as images. Each picture is a sheet of small frames from the video with the time of each frame given, so you can see what is on screen at a time a question asks about. The frames are small and a few seconds apart: if a question depends on something too small to see or that falls between frames, say so in that answer and flag it as unsure.' });
   const text = String(body.text || '').slice(0, 90000);
   const one = (body.one && typeof body.one === 'object') ? body.one : null;
   if (!blocks.length && !text.trim() && !one) { res.status(400).json({ source: 'error', error: 'nothing to solve' }); return; }
@@ -123,7 +131,7 @@ export default async function handler(req, res) {
   try {
     const solved = await callJson({
       system: SOLVE_SYSTEM + skillText(body.tab, voiceOff(body), voiceOn(body)),
-      content: blocks.concat([{ type: 'text', text: brief }]),
+      content: blocks.concat(frameBlocks, [{ type: 'text', text: brief }]),
       maxTokens: 16000,
       meter, model: runModel
     });

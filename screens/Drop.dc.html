@@ -423,7 +423,7 @@ componentDidMount() {
     const d = e.data.bbExt;
     if (d.inbox) { this.takeInbox(d.inbox); return; }
     const list = (Array.isArray(d.files) ? d.files : []).filter((f) => f && /^data:/.test(f.url || '')).slice(0, 3);
-    const ctx = (Array.isArray(d.context) ? d.context : []).filter((c) => c && c.text).slice(0, 4).map((c) => ({ name: String(c.name || 'context').slice(0, 140), text: String(c.text).slice(0, 30000) }));
+    const ctx = (Array.isArray(d.context) ? d.context : []).filter((c) => c && c.text).slice(0, 4).map((c) => ({ name: String(c.name || 'context').slice(0, 140), text: String(c.text).slice(0, 30000), frames: (Array.isArray(c.frames) ? c.frames : []).filter((f) => f && /^data:image\//.test(f.url || '')).slice(0, 6) }));
     const instr = String(d.text || '').slice(0, 6000).trim();
     if (instr) ctx.unshift({ name: "teacher's instructions", text: instr });
     this.fileData = {};
@@ -529,25 +529,41 @@ takeInbox(data) {
 watchLinks(text) {
   const ids = [];
   String(text || '').replace(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/g, (m, id) => { if (ids.indexOf(id) === -1) ids.push(id); return m; });
+  // times the assignment names ("what happens at 2:35?"): the pictures around them come through sharp
+  const times = [];
+  String(text || '').replace(/\b(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\b/g, (m, h, mm, ss) => { const t = (Number(h) || 0) * 3600 + Number(mm) * 60 + Number(ss); if (times.indexOf(t) === -1) times.push(t); return m; });
+  const want = times.slice(0, 3), key = want.join(',');
   this.vids = this.vids || {};
   const seq = this.loadSeq || 0;
+  const mark = (id) => 'https://youtu.be/' + id;
   ids.slice(0, 4).forEach((id) => {
-    if (this.vids[id]) return;
-    const have = ((this.state || {}).ctx || []).some((c) => c.text.indexOf('https://youtu.be/' + id) !== -1);
-    if (have) { this.vids[id] = Promise.resolve(); return; }
+    const had = this.vids[id];
+    if (had && had.key === key) return;
+    const have = ((this.state || {}).ctx || []).some((c) => c.text.indexOf(mark(id)) !== -1);
+    // a video that came with a Classroom assignment is already attached: only fetch again for new times
+    if (!had && have && !want.length) { this.vids[id] = { key: key, done: Promise.resolve() }; return; }
     const ext = document.documentElement.dataset.bbExt || '';
-    const newEnough = ((v) => v[0] > 0 || v[1] > 3 || (v[1] === 3 && v[2] >= 15))(ext.split('.').map(Number).concat([0, 0, 0]));
-    const viaServer = () => fetch('/api/video', { method: 'POST', headers: { 'content-type': 'application/json', 'x-bb-key': (() => { try { return localStorage.getItem('bb-key') || ''; } catch (err) { return ''; } })() }, body: JSON.stringify({ id: id }) }).then((r) => r.json()).catch(() => ({ ok: false, error: 'badgerbox could not reach YouTube' }));
+    const newEnough = ((v) => v[0] > 0 || v[1] > 3 || (v[1] === 3 && v[2] >= 16))(ext.split('.').map(Number).concat([0, 0, 0]));
+    const viaServer = () => fetch('/api/video', { method: 'POST', headers: { 'content-type': 'application/json', 'x-bb-key': (() => { try { return localStorage.getItem('bb-key') || ''; } catch (err) { return ''; } })() }, body: JSON.stringify({ id: id, times: want }) }).then((r) => r.json()).catch(() => ({ ok: false, error: 'badgerbox could not reach YouTube' }));
+    // whichever of the two brings back more wins: the extension has your YouTube sign-in, the server works without it
+    const better = (a, b) => { const score = (r) => (r && r.ok) ? (r.text ? 2 : 0) + ((r.frames || []).length ? 1 : 0) : -1; return score(b) > score(a) ? b : a; };
     const busy = Object.assign({}, (this.state || {}).vidBusy); busy[id] = 1;
     this.setState({ vidBusy: busy, vidErr: '' });
-    this.vids[id] = (ext && newEnough ? this.askExt({ bbVideo: { id: id } }, 40000).then((r) => (r && r.ok) ? r : viaServer().then((s) => (s && s.ok) ? s : r)) : viaServer()).then((t) => {
+    const job = { key: key };
+    job.done = (ext && newEnough ? this.askExt({ bbVideo: { id: id, times: want } }, 45000).then((r) => (r && r.ok && r.text && (r.frames || []).length) ? r : viaServer().then((s) => better(r, s))) : viaServer()).then((t) => {
+      if (this.vids[id] !== job) return;
       const left = Object.assign({}, (this.state || {}).vidBusy); delete left[id];
       if ((this.loadSeq || 0) !== seq) { delete this.vids[id]; this.setState({ vidBusy: left }); return; }
-      if (!t || !t.ok) { this.setState({ vidBusy: left, vidErr: "couldn't get what's said in that video (" + ((t && t.error) || 'no reply') + "). badgerbox reads a video's captions, so it needs a video that has them." }); return; }
+      if (!t || !t.ok) { this.setState({ vidBusy: left, vidErr: "couldn't open that video (" + ((t && t.error) || 'no reply') + ').' }); return; }
       const stamp = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-      const item = { name: 'video: ' + String(t.title || 'YouTube video').slice(0, 120), text: ('YouTube video "' + t.title + '"' + (t.channel ? ' by ' + t.channel : '') + (t.seconds ? ', ' + stamp(t.seconds) + ' long' : '') + ' (https://youtu.be/' + id + '). Transcript of what is said' + (t.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + t.text).slice(0, 30000) };
-      this.setState({ vidBusy: left, ctx: (((this.state || {}).ctx) || []).concat([item]).slice(0, 4) });
+      const frames = (Array.isArray(t.frames) ? t.frames : []).filter((f) => f && /^data:image\//.test(f.url || '')).slice(0, 6);
+      const item = { name: 'video: ' + String(t.title || 'YouTube video').slice(0, 120), frames: frames,
+        text: ('YouTube video "' + t.title + '"' + (t.channel ? ' by ' + t.channel : '') + (t.seconds ? ', ' + stamp(t.seconds) + ' long' : '') + ' (' + mark(id) + '). ' + (t.text ? 'Transcript of what is said' + (t.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + t.text : 'It has no captions, so there is no transcript; only the pictures of it are attached.')).slice(0, 30000) };
+      const rest = (((this.state || {}).ctx) || []).filter((c) => c.text.indexOf(mark(id)) === -1);
+      this.setState({ vidBusy: left, ctx: rest.concat([item]).slice(0, 4),
+        vidErr: !frames.length ? "got what's said in that video, but not its pictures. a question about what is on screen needs a screenshot of that moment." : (!t.text ? 'that video has no captions, so badgerbox has its pictures but not what is said.' : '') });
     });
+    this.vids[id] = job;
   });
 }
 /* talk to the extension through bridge.js */
@@ -599,7 +615,7 @@ loadItem(id, thenRun) {
     const links = (res.links || []).slice(0, 8);
     if (links.length) notes.push((links.length === 1 ? "that link is" : "those links are") + " an activity on its own site, so badgerbox can't open or play it. screenshot the part you want explained and add it here.");
     if (!list.length && !said && !links.length && !notes.length) notes.push('classroom has no files or instructions on this one. badgerbox only knows the title. type what your teacher said, or add a screenshot.');
-    const ctx = (res.context || []).filter((c) => c && c.text).slice(0, 4).map((c) => ({ name: String(c.name || 'context').slice(0, 140), text: String(c.text).slice(0, 30000) }));
+    const ctx = (res.context || []).filter((c) => c && c.text).slice(0, 4).map((c) => ({ name: String(c.name || 'context').slice(0, 140), text: String(c.text).slice(0, 30000), frames: (Array.isArray(c.frames) ? c.frames : []).filter((f) => f && /^data:image\//.test(f.url || '')).slice(0, 6) }));
     this.setState({ text: said, caretBefore: said, ctx: ctx, inbox: Object.assign({}, (this.state || {}).inbox, { loading: false, links: links, notes: notes }) });
     Promise.all(list.map((f) => fetch(f.url).then((r) => r.blob()).then((b) => new File([b], String(f.name || 'assignment').slice(0, 120), { type: f.type || b.type })).catch(() => null))).then((made) => {
       if (!mine()) return;
@@ -779,6 +795,7 @@ payloadOf(st) {
       String(st.text || '').trim(), flat.text].filter(Boolean).join('\n\n'),
     cls: ibCls ? { name: ibCls.name, rules: (ibCls.rules || []).map((r) => String(r).trim()).filter(Boolean) } : (ib && ib.cls ? { name: ib.cls, rules: [] } : undefined),
     context: (st.ctx || []).map((c) => c.name + ':\n' + c.text).join('\n\n'),
+    frames: (st.ctx || []).reduce((all, c) => all.concat(c.frames || []), []).slice(0, 8),
     fileInfo: flat.fileInfo,
     keep: flat.keep,
     files: flat.files,
@@ -823,7 +840,7 @@ const run = this.runNow = () => {
   const st = this.state || {};
   if (!API || !(((st.files || []).length) || String(st.text || '').trim())) return;
   clearTimeout(this.vidT); this.watchLinks(st.text);
-  Promise.all((this.jobs || []).concat(Object.keys(this.vids || {}).map((k) => this.vids[k]))).then(() => {
+  Promise.all((this.jobs || []).concat(Object.keys(this.vids || {}).map((k) => this.vids[k].done))).then(() => {
     const p = this.payloadOf(this.state || {});
     const ibId = ((this.state || {}).inbox || {}).id || '';
     const c = API.costOf(p);
@@ -1085,9 +1102,9 @@ return {
     });
   }),
   hasCtx: ctx.length > 0,
-  ctx: ctx.map((c, i) => ({ label: c.name + ' (' + c.text.split(/\s+/).length + ' words)', aria: 'remove ' + c.name, remove: () => this.setState({ ctx: ctx.filter((_, k) => k !== i) }) })),
+  ctx: ctx.map((c, i) => ({ label: c.name + ' (' + c.text.split(/\s+/).length + ' words' + ((c.frames || []).length ? ', ' + c.frames.length + (c.frames.length === 1 ? ' sheet' : ' sheets') + ' of pictures' : '') + ')', aria: 'remove ' + c.name, remove: () => this.setState({ ctx: ctx.filter((_, k) => k !== i) }) })),
   hasVidNote: !!(Object.keys(s.vidBusy || {}).length || s.vidErr),
-  vidNote: Object.keys(s.vidBusy || {}).length ? 'getting what is said in the video...' : (s.vidErr || ''),
+  vidNote: Object.keys(s.vidBusy || {}).length ? 'watching the video: getting what is said and what is on screen...' : (s.vidErr || ''),
   hasFileError: !!s.fileError,
   fileError: s.fileError || '',
   fileHint: files.length ? (files.length + ' of 3 files. 1 run is about 2 pages, reference files count half.') : 'screenshot, photo, PDF, Word or slides',
