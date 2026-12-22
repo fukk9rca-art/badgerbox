@@ -477,7 +477,7 @@ loadRuns() {
   const key = API ? API.accessKey() : '';
   if (!key) { this.setState({ noKey: true, runs: null }); return; }
   fetch('api/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key }) })
-    .then((r) => r.json()).then((j) => { if (j && j.ok) this.setState({ runs: { used: j.runsToday || 0, per: j.runsPerDay || 0 }, noKey: false }); else this.setState({ noKey: true }); })
+    .then((r) => r.json()).then((j) => { if (j && j.ok) this.setState({ runs: { used: j.runsToday || 0, per: j.runsPerDay || 0, free: j.runsPerDay === 'unlimited' }, noKey: false }); else this.setState({ noKey: true }); })
     .catch(() => {});
 }
 /* read a file as soon as it is added, so the run button can show what it will cost */
@@ -889,7 +889,7 @@ return {
   stale: !!(API && API.serverStale()),
   noKey: !!s.noKey,
   hasRuns: !!s.runs,
-  runsText: s.runs ? ('runs today: ' + s.runs.used + ' of ' + s.runs.per) : '',
+  runsText: s.runs ? (s.runs.free ? ('runs today: ' + s.runs.used + ' · unlimited') : ('runs today: ' + s.runs.used + ' of ' + s.runs.per)) : '',
   menuOpen: !!s.menu,
   sideOpen: sideOpen, sideOpenAttr: sideOpen ? 'true' : 'false',
   sideW: sideOpen ? '24ch' : '52px', sidePad: (sideOpen && !narrow) ? '24ch' : '52px',

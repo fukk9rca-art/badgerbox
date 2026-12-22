@@ -896,7 +896,7 @@ const build = (st0) => {
     lines.push('checking every answer 2 ways');
     bPicked.forEach((i) => lines.push('  #' + (i + 1) + '  ' + (i === 2 ? '[!] not sure · the 2 ways disagree at step 2' : '[\u2713] both ways match')));
   } else lines.push(pad('checking the answer 2 ways', '[\u2713] match'));
-  if (LV && LV.limit) lines.push('  runs today: ' + LV.limit.used + ' of ' + LV.limit.limit);
+  if (LV && LV.limit) lines.push('  runs today: ' + LV.limit.used + (LV.limit.limit === 'unlimited' ? ' · unlimited' : ' of ' + LV.limit.limit));
   lines.push('done in ' + (LV && LV.seconds ? LV.seconds : 34) + 's · ' + bOuts.map((i) => OUTPUT.choices[i]).join(' + '));
   return { lines: lines, askAt: askAt, pending: pending, num: num, total: asked.length, wIdx: wAt };
 };
