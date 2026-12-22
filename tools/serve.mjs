@@ -15,7 +15,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 try {
   fs.readFileSync(path.join(ROOT, '.env'), 'utf8').split(/\r?\n/).forEach((line) => {
     const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
-    if (m && !line.trim().startsWith('#') && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    if (!m || line.trim().startsWith('#')) return;
+    // strip quotes and anything invisible that a copy-paste can drag along (spaces, zero-width characters)
+    const val = m[2].replace(/^["']|["']$/g, '').replace(/[\s\u200B-\u200D\uFEFF]/g, m[1] === 'ANTHROPIC_API_KEY' ? '' : ' ').trim();
+    // The key in .env wins over one left in Windows' own environment variables, so the file you edit is the
+    // one that counts. Other settings keep the usual order (a variable set for this run beats the file).
+    if (m[1] === 'ANTHROPIC_API_KEY') { if (process.env[m[1]] && process.env[m[1]] !== val) globalThis.bbKeyNote = 'a different key was also set in Windows environment variables; using the one in .env'; if (val) { process.env[m[1]] = val; globalThis.bbKeyFrom = '.env'; } return; }
+    if (process.env[m[1]] === undefined) process.env[m[1]] = val;
   });
 } catch (err) { /* no .env file: runs with the sample answers */ }
 const PORT = Number(process.env.PORT || 3000);
@@ -111,7 +117,18 @@ const six = HOST === '127.0.0.1' ? http.createServer(server.listeners('request')
 if (six) { six.on('error', () => {}); six.listen(PORT, '::1'); }
 server.listen(PORT, HOST, () => {
   console.log('badgerbox is running: http://localhost:' + PORT);
-  console.log(process.env.ANTHROPIC_API_KEY ? 'model: connected (real answers)' : 'model: not connected (sample answers). add your key to the .env file to turn it on.');
+  const key = process.env.ANTHROPIC_API_KEY || '';
+  console.log(key ? 'model: key found' : 'model: not connected (sample answers). add your key to the .env file to turn it on.');
+  if (key && process.env.BADGERBOX_FAKE !== '1') {
+    // say which key this is without showing it, then ask Anthropic whether it's good, so a bad key shows up
+    // here in plain words and not as an error in the middle of a run
+    console.log('  key: starts ' + key.slice(0, 10) + '..., ends ...' + key.slice(-4) + ', ' + key.length + ' characters, from ' + (globalThis.bbKeyFrom || 'Windows environment variables (not .env)'));
+    if (globalThis.bbKeyNote) console.log('  note: ' + globalThis.bbKeyNote);
+    if (!/^sk-ant-api/.test(key)) console.log('  heads up: keys made on the API keys page of console.anthropic.com start with "sk-ant-api". this one does not, so it may be a different kind of key.');
+    fetch('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' } })
+      .then((r) => r.ok ? console.log('  key check: OK. Anthropic accepts this key.') : r.json().catch(() => ({})).then((j) => console.log('  key check: FAILED (' + r.status + '). Anthropic says: ' + ((j.error && j.error.message) || 'no reason given') + '.')))
+      .catch((err) => console.log('  key check: could not reach Anthropic (' + (err.message || err) + ').'));
+  }
   console.log('leave this window open while you use badgerbox. close it to stop.');
   if (process.env.BADGERBOX_OPEN === '1') {
     const url = 'http://localhost:' + PORT + '/';
