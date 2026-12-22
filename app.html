@@ -309,6 +309,10 @@ a{color:#FFFFFF}a:hover{color:#FFFFFF}
 </div>
 </sc-if>
 
+<sc-if value="{{ hasVidNote }}" hint-placeholder-val="{{ false }}">
+<div id="bb-vid-note" role="status" style="padding: 8px 20px; border-top: 1px solid #3A3A3A; color: #BDBDBD">{{ vidNote }}</div>
+</sc-if>
+
 <sc-if value="{{ hasFileError }}" hint-placeholder-val="{{ false }}">
 <div role="alert" style="padding: 8px 20px; border-top: 1px solid #3A3A3A; background: #FFFFFF; color: #000000">{{ fileError }}</div>
 </sc-if>
@@ -530,6 +534,32 @@ takeInbox(data) {
   list.forEach((e) => { if (e.cr && !ids[e.cr]) e.gone = true; });
   this.saveSettings({ classes: list });
   this.setState({ panel: 'inbox', menu: false, syncing: false, syncErr: '' });
+}
+/* YouTube links typed or pasted into the box: get what is said in each video and attach it, the way a
+   Classroom video is. The extension is asked first (it has your YouTube sign-in), then the badgerbox server. */
+watchLinks(text) {
+  const ids = [];
+  String(text || '').replace(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/g, (m, id) => { if (ids.indexOf(id) === -1) ids.push(id); return m; });
+  this.vids = this.vids || {};
+  const seq = this.loadSeq || 0;
+  ids.slice(0, 4).forEach((id) => {
+    if (this.vids[id]) return;
+    const have = ((this.state || {}).ctx || []).some((c) => c.text.indexOf('https://youtu.be/' + id) !== -1);
+    if (have) { this.vids[id] = Promise.resolve(); return; }
+    const ext = document.documentElement.dataset.bbExt || '';
+    const newEnough = ((v) => v[0] > 0 || v[1] > 3 || (v[1] === 3 && v[2] >= 15))(ext.split('.').map(Number).concat([0, 0, 0]));
+    const viaServer = () => fetch('/api/video', { method: 'POST', headers: { 'content-type': 'application/json', 'x-bb-key': (() => { try { return localStorage.getItem('bb-key') || ''; } catch (err) { return ''; } })() }, body: JSON.stringify({ id: id }) }).then((r) => r.json()).catch(() => ({ ok: false, error: 'badgerbox could not reach YouTube' }));
+    const busy = Object.assign({}, (this.state || {}).vidBusy); busy[id] = 1;
+    this.setState({ vidBusy: busy, vidErr: '' });
+    this.vids[id] = (ext && newEnough ? this.askExt({ bbVideo: { id: id } }, 40000).then((r) => (r && r.ok) ? r : viaServer().then((s) => (s && s.ok) ? s : r)) : viaServer()).then((t) => {
+      const left = Object.assign({}, (this.state || {}).vidBusy); delete left[id];
+      if ((this.loadSeq || 0) !== seq) { delete this.vids[id]; this.setState({ vidBusy: left }); return; }
+      if (!t || !t.ok) { this.setState({ vidBusy: left, vidErr: "couldn't get what's said in that video (" + ((t && t.error) || 'no reply') + "). badgerbox reads a video's captions, so it needs a video that has them." }); return; }
+      const stamp = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      const item = { name: 'video: ' + String(t.title || 'YouTube video').slice(0, 120), text: ('YouTube video "' + t.title + '"' + (t.channel ? ' by ' + t.channel : '') + (t.seconds ? ', ' + stamp(t.seconds) + ' long' : '') + ' (https://youtu.be/' + id + '). Transcript of what is said' + (t.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + t.text).slice(0, 30000) };
+      this.setState({ vidBusy: left, ctx: (((this.state || {}).ctx) || []).concat([item]).slice(0, 4) });
+    });
+  });
 }
 /* talk to the extension through bridge.js */
 askExt(msg, ms) {
@@ -803,7 +833,8 @@ const caretFrom = (el) => ({ caretBefore: el.value.slice(0, el.selectionStart), 
 const run = this.runNow = () => {
   const st = this.state || {};
   if (!API || !(((st.files || []).length) || String(st.text || '').trim())) return;
-  Promise.all(this.jobs || []).then(() => {
+  clearTimeout(this.vidT); this.watchLinks(st.text);
+  Promise.all((this.jobs || []).concat(Object.keys(this.vids || {}).map((k) => this.vids[k]))).then(() => {
     const p = this.payloadOf(this.state || {});
     const ibId = ((this.state || {}).inbox || {}).id || '';
     const c = API.costOf(p);
@@ -1026,7 +1057,7 @@ return {
   fromLoading: !!(s.inbox && s.inbox.loading), fromLoadText: s.inbox && s.inbox.auto ? 'getting it from classroom, then running...' : 'getting it from classroom...',
   fromNotes: s.inbox ? (s.inbox.notes || []) : [],
   fromLinks: s.inbox ? (s.inbox.links || []).map((l) => ({ site: l.host === 'classroom add-on' ? 'add-on' : siteOf(l.host), label: l.label && l.label !== l.url ? l.label : '', url: l.url })) : [],
-  fromClear: () => { this.loadSeq = (this.loadSeq || 0) + 1; this.fileData = {}; this.setState({ inbox: null, files: [], ctx: [], text: '', caretBefore: '' }); },
+  fromClear: () => { this.vids = {}; this.loadSeq = (this.loadSeq || 0) + 1; this.fileData = {}; this.setState({ inbox: null, files: [], ctx: [], text: '', caretBefore: '' }); },
   showRun: stage === 'running' || stage === 'done',
   showError: stage === 'error',
   running: stage === 'running',
@@ -1044,7 +1075,7 @@ return {
   caretBefore: s.caretBefore || '',
   caretTop: (-(s.scrollY || 0)) + 'px',
   focused: !!s.focused,
-  onInput: (e) => this.setState(Object.assign({ text: e.target.value }, caretFrom(e.target))),
+  onInput: (e) => { const v = e.target.value; this.setState(Object.assign({ text: v }, caretFrom(e.target))); clearTimeout(this.vidT); this.vidT = setTimeout(() => this.watchLinks(v), 500); },
   onCaret: (e) => { const c = caretFrom(e.target); if (c.caretBefore !== (s.caretBefore || '') || c.scrollY !== (s.scrollY || 0) || !s.focused) this.setState(c); },
   onBlurIn: () => this.setState({ focused: false }),
   onPaste: (e) => {
@@ -1066,6 +1097,8 @@ return {
   }),
   hasCtx: ctx.length > 0,
   ctx: ctx.map((c, i) => ({ label: c.name + ' (' + c.text.split(/\s+/).length + ' words)', aria: 'remove ' + c.name, remove: () => this.setState({ ctx: ctx.filter((_, k) => k !== i) }) })),
+  hasVidNote: !!(Object.keys(s.vidBusy || {}).length || s.vidErr),
+  vidNote: Object.keys(s.vidBusy || {}).length ? 'getting what is said in the video...' : (s.vidErr || ''),
   hasFileError: !!s.fileError,
   fileError: s.fileError || '',
   fileHint: files.length ? (files.length + ' of 3 files. 1 run is about 2 pages, reference files count half.') : 'screenshot, photo, PDF, Word or slides',
