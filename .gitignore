@@ -5,3 +5,4 @@ node_modules/
 .DS_Store
 keys.json
 usage.json
+.env.new
