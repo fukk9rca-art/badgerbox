@@ -254,7 +254,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (!msg) return;
   if (msg.bbSend) {
     const p = msg.bbSend;
-    deliver(p.home, { files: p.files, text: p.text, context: p.context || [] }).then(() => respond({ ok: true }), (err) => respond({ ok: false, error: String(err && err.message || err) }));
+    deliver(p.home, { files: p.files, text: p.text, context: p.context || [], videos: (Array.isArray(p.videos) ? p.videos : []).filter((v) => /^[\w-]{11}$/.test(String(v))).slice(0, 4) }).then(() => respond({ ok: true }), (err) => respond({ ok: false, error: String(err && err.message || err) }));
     return true;
   }
   // the words and pictures of one YouTube video, for a link pasted into the badgerbox box

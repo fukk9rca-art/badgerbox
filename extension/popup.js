@@ -7,10 +7,13 @@ const state = { shot: null, items: [], vids: [], busy: 0 };
 function payloadContext() {
   return state.vids.filter((v) => v.state === 'ok' && v.use).map((v) => ({
     name: 'video: ' + v.info.title,
+    frames: v.info.frames || [],
     text: ('YouTube video "' + v.info.title + '"' + (v.info.channel ? ' by ' + v.info.channel : '') + (v.info.seconds ? ', ' + stamp(v.info.seconds * 1000) + ' long' : '') +
-      ' (https://youtu.be/' + v.id + '). Transcript of what is said' + (v.info.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + v.info.text).slice(0, 30000)
+      ' (https://youtu.be/' + v.id + '). ' + (v.info.text ? 'Transcript of what is said' + (v.info.auto ? ' (automatic captions, may have mistakes)' : '') + ', with time marks:\n' + v.info.text : 'It has no captions, so there is no transcript; only the pictures of it are attached.')).slice(0, 30000)
   }));
 }
+// videos the popup could not open: badgerbox gets their links and tries again itself when it opens
+const payloadVideos = () => state.vids.filter((v) => v.state === 'no').map((v) => v.id);
 
 // ---- the popup
 function render() {
@@ -19,7 +22,7 @@ function render() {
   state.items.forEach((it) => rows.push({ it: it.state === 'ok' ? it : null, st: it.state === 'busy' ? '[..]' : it.state === 'ok' ? (it.use ? '[x]' : '[ ]') : '[no]', nm: (it.file ? it.file.name : it.label || 'attached file') + (it.note ? ' : ' + it.note : '') }));
   if (!state.items.length && state.done) rows.push({ st: '', nm: 'no attached files found on this page', dim: true });
   state.vids.forEach((v) => rows.push({ it: v.state === 'ok' ? v : null, vid: true, st: v.state === 'busy' ? '[..]' : v.state === 'ok' ? (v.use ? '[x]' : '[ ]') : '[no]',
-    nm: 'video: ' + (v.info ? v.info.title : v.label || 'YouTube video') + (v.state === 'ok' ? ' (transcript, ' + v.info.text.split(/\s+/).length + ' words)' : v.note ? ' : ' + v.note : '') }));
+    nm: 'video: ' + (v.info ? v.info.title : v.label || 'YouTube video') + (v.state === 'ok' ? ' (' + [v.info.text ? 'transcript, ' + v.info.text.split(/\s+/).length + ' words' : 'no captions', (v.info.frames || []).length ? 'pictures' : 'no pictures'].join(', ') + ')' : (v.note ? ' : ' + v.note : '') + (v.state === 'no' ? '. the link is still sent: badgerbox tries again when it opens.' : '')) }));
   const list = $('list');
   list.textContent = '';
   rows.forEach((r) => {
@@ -30,7 +33,7 @@ function render() {
     const b = document.createElement('span'); b.className = 'nm'; b.textContent = r.nm;
     d.append(a, b); list.append(d);
   });
-  $('send').disabled = state.busy > 0 || !state.done || !payloadFiles().length && !$('text').value.trim() && !payloadContext().length;
+  $('send').disabled = state.busy > 0 || !state.done || !payloadFiles().length && !$('text').value.trim() && !payloadContext().length && !payloadVideos().length;
 }
 // the screenshot always goes first; attached files fill the rest, up to 3 files in all
 function payloadFiles() {
@@ -75,7 +78,9 @@ async function start() {
   state.done = true;
   state.busy = state.items.length + state.vids.length;
   render();
-  state.vids.forEach((v) => transcript(v.id).then((t) => { v.info = t; v.state = 'ok'; }, (err) => { v.state = 'no'; v.note = err.message; }).then(() => { state.busy--; render(); }));
+  // times the instructions name ("at 2:35"), so the pictures around them come through sharp
+  const times = []; String(info.text || '').replace(/\b(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\b/g, (m, h, mm, ss) => { times.push((Number(h) || 0) * 3600 + Number(mm) * 60 + Number(ss)); return m; });
+  state.vids.forEach((v) => watch(v.id, times.slice(0, 3)).then((t) => { v.info = t; v.state = 'ok'; }, (err) => { v.state = 'no'; v.note = err.message; }).then(() => { state.busy--; render(); }));
   await Promise.all(state.items.map((it) => grab(it.link, info.au).then((f) => { it.file = f; it.state = 'ok'; }, (err) => { it.state = 'no'; it.note = err.message; }).then(() => { state.busy--; render(); })));
   const ok = state.items.filter((it) => it.state === 'ok');
   ok.forEach((it, i) => { it.use = i < room(); });
@@ -90,7 +95,7 @@ $('send').addEventListener('click', async () => {
   await chrome.storage.local.set({ home: home });
   $('send').disabled = true;
   say('opening badgerbox...');
-  const res = await chrome.runtime.sendMessage({ bbSend: { home: home, files: payloadFiles(), context: payloadContext(), text: $('useText').checked ? $('text').value.trim().slice(0, 6000) : '' } });
+  const res = await chrome.runtime.sendMessage({ bbSend: { home: home, files: payloadFiles(), context: payloadContext(), videos: payloadVideos(), text: $('useText').checked ? $('text').value.trim().slice(0, 6000) : '' } });
   if (res && res.ok) window.close();
   else { say('could not send: ' + ((res && res.error) || 'no reply') + '. start badgerbox first.'); $('send').disabled = false; }
 });

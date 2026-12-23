@@ -439,7 +439,11 @@ componentDidMount() {
     if (instr) ctx.unshift({ name: "teacher's instructions", text: instr });
     this.fileData = {};
     this.loadSeq = (this.loadSeq || 0) + 1;
-    this.setState({ files: [], ctx: ctx, stage: 'input', err: null, fileError: '', inbox: null });
+    // videos the extension's popup could not open come as links: put them in the box and try again from here
+    const vlinks = (Array.isArray(d.videos) ? d.videos : []).filter((v) => /^[\w-]{11}$/.test(String(v))).slice(0, 4).map((v) => 'https://youtu.be/' + v).join('\n');
+    this.vids = {};
+    this.setState(Object.assign({ files: [], ctx: ctx, stage: 'input', err: null, fileError: '', inbox: null, vidErr: '' }, vlinks ? { text: vlinks, caretBefore: vlinks } : {}));
+    if (vlinks) setTimeout(() => this.watchLinks(vlinks + '\n' + instr), 50);
     Promise.all(list.map((f) => fetch(f.url).then((r) => r.blob()).then((b) => new File([b], String(f.name || 'assignment').slice(0, 120), { type: f.type || b.type })).catch(() => null))).then((made) => {
       made.forEach((file, i) => { if (file) this.addFile(file, !!list[i].ref, list[i].pdf || ''); });
     });
