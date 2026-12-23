@@ -44,7 +44,11 @@ function collect() {
   // YouTube videos: the page itself, links, and embedded players
   const vseen = {};
   const video = (href, label) => {
-    const m = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(String(href || ''));
+    let h = String(href || '');
+    // Classroom and Docs often wrap a link (google.com/url?q=...), which hides the YouTube address inside it
+    if (/%2F|%3F/i.test(h)) { try { h = h + ' ' + decodeURIComponent(h); } catch (err) {} }
+    // a video's thumbnail picture also names the video: i.ytimg.com/vi/<id>/...
+    const m = /(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/|ytimg\.com\/vi(?:_webp)?\/)([\w-]{11})(?![\w-])/.exec(h);
     if (!m || vseen[m[1]] || out.videos.length >= 4) return;
     vseen[m[1]] = 1;
     out.videos.push({ id: m[1], label: String(label || '').replace(/^Attachment:\s*/i, '').replace(/\s+/g, ' ').trim().slice(0, 80) });
@@ -54,6 +58,13 @@ function collect() {
   if (!onClassroom || onAssignment) {
     document.querySelectorAll('a[href]').forEach((a) => { if (shown(a)) video(a.href, a.getAttribute('aria-label') || a.title || a.innerText); });
     document.querySelectorAll('iframe[src]').forEach((f) => { if (shown(f)) video(f.src, f.title); });
+    // a video card under the instructions is not always a plain link: Classroom can show it as a thumbnail
+    // that plays in place. Find it by its picture, or by an address kept on the card.
+    const nameOf = (el) => { const c = el.closest('a,[role="link"],[role="button"],[aria-label],li,div'); return (c && (c.getAttribute('aria-label') || c.title || c.innerText)) || el.alt || el.title || ''; };
+    document.querySelectorAll('img[src*="ytimg.com/vi"],[style*="ytimg.com/vi"]').forEach((el) => { if (shown(el)) video(el.currentSrc || el.src || el.getAttribute('style'), nameOf(el)); });
+    document.querySelectorAll('[data-url*="youtu"],[data-href*="youtu"],[data-src*="youtu"],[data-focus-url*="youtu"]').forEach((el) => { if (shown(el)) video(el.getAttribute('data-url') || el.getAttribute('data-href') || el.getAttribute('data-src') || el.getAttribute('data-focus-url'), nameOf(el)); });
+    // and a YouTube address the teacher typed into the instructions as plain words
+    String((document.body && document.body.innerText) || '').replace(/(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?[^\s]*|shorts\/[\w-]{11}|live\/[\w-]{11}|embed\/[\w-]{11})|youtu\.be\/[\w-]{11})/g, (u) => { video(u, 'YouTube video'); return u; });
   }
   if (!onClassroom || onAssignment) document.querySelectorAll('a[href]').forEach((a) => { if (shown(a)) scan(a.href, a.getAttribute('aria-label') || a.title || a.innerText); });
   // other links on the assignment (Wordwall, Gimkit, Wayground, a website...): listed so you can see what it asks for
